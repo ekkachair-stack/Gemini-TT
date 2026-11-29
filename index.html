@@ -1,0 +1,1532 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TTMG — ระบบใบกำหนดหน้าที่งาน (JD) และประเมินผล KPI ขนส่งพัสดุด่วน (เชื่อมต่อ Supabase)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Supabase JS Client via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --ink: #0f172a;
+      --ink-secondary: #334155;
+      --muted: #64748b;
+      --brand: #1e3a8a;
+      --brand-hover: #172554;
+      --brand-light: #eff6ff;
+      --brand-border: #bfdbfe;
+      --accent: #0284c7;
+      --success: #15803d;
+      --success-bg: #dcfce7;
+      --warning: #b45309;
+      --warning-bg: #fef3c7;
+      --danger: #b91c1c;
+      --danger-bg: #fee2e2;
+      --radius-sm: 6px;
+      --radius: 10px;
+      --radius-lg: 14px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.07), 0 2px 4px -2px rgba(15, 23, 42, 0.05);
+      --font: 'Sarabun', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-6: 24px;
+      --space-8: 32px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--font);
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.6;
+      font-size: 15px;
+    }
+
+    /* Auth Overlay */
+    .auth-overlay {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(30, 58, 138, 0.94) 100%);
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: var(--space-4);
+      backdrop-filter: blur(8px);
+    }
+
+    .auth-overlay.hidden { display: none; }
+
+    .auth-card {
+      background: var(--surface);
+      border-radius: var(--radius-lg);
+      padding: var(--space-8);
+      max-width: 460px;
+      width: 100%;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+      text-align: center;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      animation: fadeIn 0.3s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .auth-badge {
+      width: 60px;
+      height: 60px;
+      border-radius: 14px;
+      background: var(--brand-light);
+      color: var(--brand);
+      font-size: 22px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 16px;
+      border: 1px solid var(--brand-border);
+    }
+
+    .auth-title { margin: 0; font-size: 20px; font-weight: 700; color: var(--ink); }
+    .auth-subtitle { margin: 6px 0 16px; font-size: 13.5px; color: var(--muted); }
+
+    .auth-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 1px solid #bae6fd;
+    }
+
+    .auth-form { text-align: left; }
+    .form-group { margin-bottom: 14px; }
+    .form-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--ink-secondary); }
+    .form-input {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      font-family: var(--font);
+      font-size: 14.5px;
+      color: var(--ink);
+    }
+    .form-input:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
+
+    .auth-error {
+      background: var(--danger-bg);
+      color: var(--danger);
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      margin-bottom: 14px;
+      display: none;
+    }
+
+    .auth-btn {
+      width: 100%;
+      padding: 11px;
+      font-size: 15px;
+      font-weight: 600;
+      background: var(--brand);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .auth-btn:hover { background: var(--brand-hover); }
+
+    .auth-hint {
+      margin-top: 16px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    /* App Header */
+    .app-header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      color: #ffffff;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .header-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: var(--space-4) var(--space-6);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-4);
+    }
+
+    .brand-group { display: flex; align-items: center; gap: var(--space-4); }
+    .brand-badge {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.14);
+      border: 1px solid rgba(255,255,255,0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 15px;
+      color: #38bdf8;
+    }
+
+    .brand-title h1 { margin: 0; font-size: 19px; font-weight: 700; }
+    .brand-title p { margin: 2px 0 0; font-size: 12.5px; color: #cbd5e1; }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+    }
+
+    .db-status-pill {
+      font-size: 11.5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.2);
+      color: #86efac;
+      border: 1px solid rgba(134, 239, 172, 0.3);
+      cursor: pointer;
+    }
+
+    .header-user-badge {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      background: rgba(255, 255, 255, 0.12);
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .user-info-text { text-align: right; }
+    .user-email-label { font-size: 13px; font-weight: 600; color: #fff; }
+    .user-role-label { font-size: 11px; color: #93c5fd; }
+
+    .logout-btn {
+      background: rgba(255, 255, 255, 0.18);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-family: var(--font);
+      font-size: 12px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .logout-btn:hover { background: var(--danger); border-color: var(--danger); }
+
+    /* Nav Bar */
+    .nav-bar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .nav-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 var(--space-6);
+      display: flex;
+      gap: var(--space-2);
+      overflow-x: auto;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 3px solid transparent;
+      padding: 13px 16px;
+      font-family: var(--font);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tab-btn.active { color: var(--brand); border-bottom-color: var(--brand); }
+    .tab-count {
+      font-size: 11.5px;
+      padding: 1px 8px;
+      border-radius: 999px;
+      background: var(--brand-light);
+      color: var(--brand);
+      font-weight: 700;
+    }
+
+    .container { max-width: 1280px; margin: 0 auto; padding: var(--space-6); }
+    .view-section { display: none; }
+    .view-section.active { display: block; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      padding: var(--space-6);
+      margin-bottom: var(--space-6);
+    }
+
+    .section-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: var(--space-4);
+      margin-bottom: var(--space-4);
+    }
+
+    .section-title { margin: 0; font-size: 19px; font-weight: 700; color: var(--brand); }
+    .section-subtitle { margin: 4px 0 0; font-size: 13.5px; color: var(--muted); }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-3);
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: var(--space-4);
+      margin-bottom: var(--space-4);
+    }
+
+    .search-box { position: relative; flex: 1 1 260px; max-width: 400px; }
+    .search-input {
+      width: 100%;
+      padding: 9px 14px 9px 34px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      font-family: var(--font);
+      font-size: 14px;
+    }
+    .search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); }
+
+    .filter-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--ink-secondary);
+      cursor: pointer;
+    }
+    .chip.active { background: var(--brand); color: #fff; border-color: var(--brand); }
+
+    .jd-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+      gap: var(--space-4);
+    }
+
+    .jd-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: var(--space-4) var(--space-6);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .jd-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); border-color: var(--brand-border); }
+
+    .dept-badge {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+    .dept-badge.exec { background: #fef3c7; color: #92400e; }
+    .dept-badge.hr { background: #fae8ff; color: #86198f; }
+    .dept-badge.acc { background: #dcfce7; color: #166534; }
+    .dept-badge.it { background: #e0f2fe; color: #075985; }
+    .dept-badge.wh { background: #ffedd5; color: #9a3412; }
+    .dept-badge.dist { background: #e2e8f0; color: #1e293b; }
+
+    .jd-role-title { margin: 0; font-size: 16.5px; font-weight: 700; }
+    .jd-role-en { margin: 2px 0 8px; font-size: 12.5px; color: var(--muted); }
+    .jd-meta {
+      font-size: 12.5px;
+      background: var(--surface-alt);
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      margin-bottom: 10px;
+      border: 1px solid var(--border);
+    }
+    .jd-list { margin: 0 0 12px; padding-left: 18px; font-size: 13.5px; color: var(--ink-secondary); }
+    .jd-card-footer {
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+    }
+
+    .btn {
+      font-family: var(--font);
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-primary { background: var(--brand); color: #fff; }
+    .btn-secondary { background: var(--surface); color: var(--ink); border-color: var(--border-strong); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-sm { padding: 5px 10px; font-size: 12.5px; }
+
+    .table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; text-align: left; }
+    th { background: var(--surface-alt); font-weight: 700; padding: 10px 12px; border-bottom: 2px solid var(--border); white-space: nowrap; }
+    td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .center { text-align: center; }
+
+    .grade-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 30px;
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .grade-A { background: #dcfce7; color: #166534; }
+    .grade-B { background: #dbeafe; color: #1e40af; }
+    .grade-C { background: #fef9c3; color: #854d0e; }
+    .grade-D { background: #ffedd5; color: #9a3412; }
+    .grade-F { background: #fee2e2; color: #991b1b; }
+
+    .kpi-select, .kpi-input {
+      font-family: var(--font);
+      font-size: 13.5px;
+      padding: 6px 8px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+    }
+
+    .kpi-summary-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: var(--space-4);
+      margin-bottom: var(--space-6);
+    }
+    .stat-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-4); }
+    .stat-label { font-size: 12.5px; color: var(--muted); }
+    .stat-value { font-size: 22px; font-weight: 700; margin-top: 4px; }
+    .stat-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .pos-selector-container {
+      background: var(--brand-light);
+      border: 1px solid var(--brand-border);
+      border-radius: var(--radius);
+      padding: var(--space-4);
+      margin-bottom: var(--space-6);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-3);
+    }
+    .pos-selector-select {
+      flex: 1 1 300px;
+      font-family: var(--font);
+      font-size: 15px;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--brand-border);
+    }
+
+    .signoff-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-4); margin-top: var(--space-4); }
+    .signoff-box { border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); padding: var(--space-4); background: var(--surface-alt); text-align: center; }
+    .signoff-line { border-bottom: 1px solid var(--border-strong); height: 28px; margin: 12px auto 8px; width: 85%; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.55);
+      display: none; align-items: center; justify-content: center; padding: var(--space-4); z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-content {
+      background: var(--surface); border-radius: var(--radius-lg);
+      max-width: 820px; width: 100%; max-height: 90vh; overflow-y: auto;
+    }
+    .modal-header {
+      padding: var(--space-4) var(--space-6); border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: flex-start;
+      position: sticky; top: 0; background: var(--surface);
+    }
+    .modal-body { padding: var(--space-6); }
+
+    .toast-msg {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: var(--ink);
+      color: #fff;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 14px;
+      box-shadow: 0 10px 15px -3px rgba(0,0,0,0.3);
+      z-index: 10000;
+      display: none;
+      animation: fadeIn 0.2s ease;
+    }
+
+    @media print {
+      .nav-bar, .auth-overlay, .pos-selector-container button, .header-actions { display: none !important; }
+      body { background: #fff; }
+      .card { box-shadow: none; border: 1px solid #ccc; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. Email Login Overlay with Supabase Support -->
+  <div class="auth-overlay" id="authOverlay">
+    <div class="auth-card">
+      <div class="auth-badge">TTMG</div>
+      <h2 class="auth-title">เข้าสู่ระบบตรวจสอบสิทธิ์</h2>
+      <p class="auth-subtitle">ระบบใบกำหนดหน้าที่งาน (JD) และประเมินผล KPI ขนส่งพัสดุด่วน</p>
+      <div class="auth-status-pill" id="authDbIndicator">⚡ ระบบพร้อมใช้งาน (Supabase Cloud + Whitelist)</div>
+
+      <div class="auth-error" id="authErrorMsg"></div>
+
+      <form class="auth-form" id="loginForm" onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label class="form-label" for="userEmailInput">อีเมลพนักงาน (Employee Email):</label>
+          <input type="email" id="userEmailInput" class="form-input" placeholder="เช่น arnat8857@gmail.com หรือชื่อ@ttmg.co.th" required autofocus>
+        </div>
+        <button type="submit" class="auth-btn" id="loginSubmitBtn">เข้าสู่ระบบ (Sign In) →</button>
+      </form>
+
+      <div class="auth-hint">
+        🔒 <strong>ระบบความปลอดภัย:</strong> ข้อมูลสิทธิ์ผู้ใช้งานและผลประเมินจะถูกซิงค์ตรงกับฐานข้อมูล Supabase Cloud
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Application Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <div class="brand-badge">TTMG</div>
+        <div class="brand-title">
+          <h1>ระบบใบกำหนดหน้าที่งาน (JD) และประเมินผล KPI — ทรานเทค (Domestic Express)</h1>
+          <p>ฐานข้อมูลและระบบประเมินผลออนไลน์เชื่อมต่อ Supabase Database</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="db-status-pill" id="dbStatusBadge" title="คลิกเพื่อตั้งค่า Supabase">🟢 Supabase Connected</div>
+        <div class="header-user-badge" id="headerUserBadge">
+          <div class="user-info-text">
+            <div class="user-email-label" id="badgeUserEmail">-</div>
+            <div class="user-role-label" id="badgeUserRole">พนักงานทั่วไป</div>
+          </div>
+          <button class="logout-btn" onclick="handleLogout()" title="ออกจากระบบ">ออกจากระบบ</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 3. Navigation Bar -->
+  <nav class="nav-bar">
+    <div class="nav-inner">
+      <button class="tab-btn active" data-tab="view-all-jd">1. JD ขนส่งด่วนทุกตำแหน่ง <span class="tab-count">22 ตำแหน่งหลัก</span></button>
+      <button class="tab-btn" data-tab="view-kpi-form">2. ตารางประเมินผล KPI (ทุกตำแหน่ง) <span class="tab-count">คำนวณเกรด A–F</span></button>
+      <button class="tab-btn" data-tab="view-history">3. ประวัติการประเมิน (Supabase) <span class="tab-count" id="historyCountBadge">0 รายการ</span></button>
+      <button class="tab-btn" data-tab="view-pos-master">4. ทะเบียนรหัสตำแหน่งงาน <span class="tab-count">42 รหัสตำแหน่ง</span></button>
+    </div>
+  </nav>
+
+  <!-- 4. Main Application Views -->
+  <main class="container">
+
+    <!-- TAB 1: All JDs -->
+    <section id="view-all-jd" class="view-section active">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">ใบกำหนดหน้าที่งาน (JD) สำหรับธุรกิจส่งพัสดุด่วนภายในประเทศ</h2>
+          <p class="section-subtitle">คลิกที่การ์ดตำแหน่งงานเพื่อดูรายละเอียด JD, ตัวชี้วัด KPI และกดเชื่อมต่อไปยังหน้าประเมินผลได้ทันที</p>
+        </div>
+      </div>
+      <div class="toolbar">
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input type="search" id="jdSearchInput" class="search-input" placeholder="ค้นหาตำแหน่ง, แผนก, คลังคัดแยก, COD, พขร...">
+        </div>
+        <div class="filter-chips" id="jdDeptFilters">
+          <button class="chip active" data-dept="ALL">ทุกสายงาน (22)</button>
+          <button class="chip" data-dept="1. สายงานบริหารระดับสูง">1. บริหาร (3)</button>
+          <button class="chip" data-dept="2. ฝ่ายทรัพยากรบุคคล จัดซื้อ และทรัพย์สิน">2. HR & จัดซื้อ (3)</button>
+          <button class="chip" data-dept="3. ฝ่ายบัญชีและการเงิน">3. บัญชี & COD (3)</button>
+          <button class="chip" data-dept="4. ฝ่ายเทคโนโลยีสารสนเทศ (IT)">4. IT & TMS (3)</button>
+          <button class="chip" data-dept="5. ฝ่ายคลังสินค้าและบริการลูกค้า">5. คลังคัดแยก & CS (8)</button>
+          <button class="chip" data-dept="6. ฝ่ายกระจายสินค้า">6. กระจายพัสดุด่วน (5)</button>
+        </div>
+      </div>
+      <div class="jd-grid" id="jdCardsContainer"></div>
+    </section>
+
+    <!-- TAB 2: KPI Evaluation -->
+    <section id="view-kpi-form" class="view-section">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">ตารางแบบฟอร์มประเมินผล KPI รายตำแหน่ง (มาตรฐาน TTMG Express)</h2>
+          <p class="section-subtitle">เลือกตำแหน่งงาน กรอกผลงานจริง และเลือกเกรดแต่ละข้อ ระบบจะคำนวณคะแนนถ่วงน้ำหนักและหักคะแนน CAR อัตโนมัติ</p>
+        </div>
+      </div>
+      
+      <div class="pos-selector-container">
+        <strong>🎯 เลือกตำแหน่งงาน:</strong>
+        <select id="kpiPositionSelect" class="pos-selector-select"></select>
+        <button class="btn btn-primary" id="btnResetKpi">รีเซ็ตค่าเริ่มต้น</button>
+        <button class="btn btn-success" id="btnSaveToSupabase">💾 บันทึกผลลง Supabase</button>
+        <button class="btn btn-secondary" onclick="window.print()">🖨️ พิมพ์ / บันทึก PDF</button>
+      </div>
+
+      <div class="kpi-summary-bar">
+        <div class="stat-box">
+          <div class="stat-label">สายงาน / ตำแหน่งที่ประเมิน</div>
+          <div class="stat-value" id="kpiDeptLabel" style="font-size:15px;">-</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">คะแนน KPI รวม (เต็ม 100)</div>
+          <div class="stat-value" id="kpiRawTotal">0.00</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">หักคะแนน CAR (ข้อผิดพลาด/ร้องเรียน)</div>
+          <div class="stat-value" id="kpiCarDeduct" style="color:var(--danger);">0%</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">คะแนนสุทธิ / เกรดประจำเดือน</div>
+          <div class="stat-value" id="kpiNetSummary">-</div>
+          <div class="stat-sub" id="kpiGradeMeaning">-</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="section-title" style="margin-bottom:12px;">ส่วนที่ 1: ตัวชี้วัดผลงานหลัก (Key Performance Indicators)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="center">ข้อ</th>
+                <th>ตัวชี้วัดผลงาน (KPI)</th>
+                <th>เป้าหมาย</th>
+                <th class="num">น้ำหนัก</th>
+                <th>เกรด A (100%)</th>
+                <th>เกรด B (80%)</th>
+                <th>เกรด C (60%)</th>
+                <th>เกรด D (50%)</th>
+                <th>เกรด F (0%)</th>
+                <th>ผลงานจริง</th>
+                <th class="center">เกรด</th>
+                <th class="num">คะแนน</th>
+              </tr>
+            </thead>
+            <tbody id="kpiTableBody"></tbody>
+            <tfoot>
+              <tr style="background:var(--surface-alt); font-weight:700;">
+                <td class="center">รวม</td>
+                <td>คะแนนรวมสุทธิ (Total Score)</td>
+                <td>100%</td>
+                <td class="num">100</td>
+                <td colspan="6">เกณฑ์ตัดเกรดรวม: A ≥ 80% | B 70–79% | C 60–69% | D 50–59% | F &lt; 50%</td>
+                <td class="center" id="tfootGradeCell">-</td>
+                <td class="num" id="tfootScoreCell">0.00</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="section-title" style="margin-bottom:12px;">ส่วนที่ 2: รายการหักคะแนนความผิดพลาดร้ายแรง / ข้อร้องเรียน (CAR)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>รายการความผิดพลาด / ข้อร้องเรียน (Corrective Action Requests)</th>
+                <th class="center">อัตราหักคะแนน</th>
+                <th class="center">จำนวนครั้งที่เกิด</th>
+                <th class="num">คะแนนที่ถูกหัก</th>
+              </tr>
+            </thead>
+            <tbody id="carTableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="signoff-grid">
+          <div class="signoff-box">
+            <strong>ผู้รับการประเมิน (Employee)</strong>
+            <div class="signoff-line"></div>
+            <div id="signoffEmpName" style="font-size:12.5px; color:var(--muted);">ตำแหน่ง: -</div>
+          </div>
+          <div class="signoff-box">
+            <strong>ผู้ประเมิน (Manager)</strong>
+            <div class="signoff-line"></div>
+            <div id="signoffMgrName" style="font-size:12.5px; color:var(--muted);">ตำแหน่ง: -</div>
+          </div>
+          <div class="signoff-box">
+            <strong>ผู้อนุมัติ (MD / AMD)</strong>
+            <div class="signoff-line"></div>
+            <div style="font-size:12.5px; color:var(--muted);">ฝ่ายบริหารระดับสูง</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: History saved in Supabase -->
+    <section id="view-history" class="view-section">
+      <div class="card">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">ประวัติการประเมินผล KPI ที่บันทึกในฐานข้อมูล Supabase</h2>
+            <p class="section-subtitle">รายการผลการประเมินที่ถูกบันทึกลงบนตาราง `kpi_evaluations` ในคลาวด์แบบเรียลไทม์</p>
+          </div>
+          <button class="btn btn-secondary btn-sm" onclick="fetchEvaluationHistory()">🔄 รีเฟรชข้อมูล</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="center">วันที่บันทึก</th>
+                <th>ผู้ประเมิน</th>
+                <th>ตำแหน่งที่ประเมิน</th>
+                <th>สายงาน</th>
+                <th class="num">คะแนนรวม</th>
+                <th class="num">หัก CAR</th>
+                <th class="num">คะแนนสุทธิ</th>
+                <th class="center">เกรด</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody">
+              <tr><td colspan="8" class="center" style="padding: 24px; color: var(--muted);">กำลังโหลดข้อมูลจาก Supabase...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: Master Positions Directory -->
+    <section id="view-pos-master" class="view-section">
+      <div class="card">
+        <h2 class="section-title" style="margin-bottom:12px;">ทะเบียนรหัสตำแหน่งงานทั้งหมด 42 ตำแหน่ง (อ้างอิงชีต JD-ORG-ทรานเทค)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="center">รหัสตำแหน่ง</th>
+                <th>ชื่อตำแหน่งงาน</th>
+                <th class="center">รหัสแผนก</th>
+                <th>สายงาน / ฝ่าย</th>
+                <th>ชื่อชีต JD อ้างอิง</th>
+              </tr>
+            </thead>
+            <tbody id="posMasterBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal for JD Detail -->
+  <div class="modal-backdrop" id="jdModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <span class="dept-badge" id="modalDeptBadge"></span>
+          <h3 class="section-title" id="modalRoleTitle"></h3>
+          <div id="modalRoleEn" style="font-size:13px; color:var(--muted);"></div>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="closeModalBtn">✕ ปิด</button>
+      </div>
+      <div class="modal-body" id="modalBodyContent"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast-msg" id="toastMsg"></div>
+
+  <script>
+    // =========================================================================
+    // 0. SUPABASE CONFIGURATION
+    // หมายเหตุ: กรุณานำ URL และ ANON KEY จากโปรเจกต์ Supabase ของท่านมาวางแทนที่ด้านล่าง
+    // =========================================================================
+    const SUPABASE_CONFIG = {
+      url: localStorage.getItem("ttmg_supabase_url") || "https://your-project-id.supabase.co",
+      key: localStorage.getItem("ttmg_supabase_key") || "your-anon-key"
+    };
+
+    let supabaseClient = null;
+    try {
+      if (window.supabase && SUPABASE_CONFIG.url !== "https://your-project-id.supabase.co") {
+        supabaseClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.key);
+      }
+    } catch(err) {
+      console.warn("Supabase init warning:", err);
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById("toastMsg");
+      toast.textContent = message;
+      toast.style.display = "block";
+      setTimeout(() => { toast.style.display = "none"; }, 3500);
+    }
+
+    // =========================================================================
+    // 1. AUTHENTICATION & WHITELIST DATA (Fallback + Supabase)
+    // =========================================================================
+    const LOCAL_AUTHORIZED_USERS = {
+      "arnat8857@gmail.com": { name: "นายอาณัติ ดาวเรือง", role: "กรรมการผู้จัดการ (MD)", posId: "1.1" },
+      "ekkachai.r@gmail.com": { name: "นายเอกชัย ระวีแสงสูรย์", role: "รองกรรมการผู้จัดการ (AMD)", posId: "1.2" },
+      "Poramet128@gmail.com": { name: "นายณฐกร เอกอุ่น", role: "ที่ปรึกษาบริษัท", posId: "1.3" },
+      "kearttitds@gmail.com": { name: "นายชยุตธิป อภิชิตานนท์", role: "ผจก.ฝ่าย HR / CS / คลัง", posId: "2.1" },
+      "atomcom12345@gmail.com": { name: "นายนาครินทร์ นาคไพรัช", role: "ผู้จัดการฝ่าย IT", posId: "4.1" },
+      "sophontds@gmail.com": { name: "น.ส.เดือนเด่น เอกวุธ", role: "ผู้จัดการฝ่ายกระจายสินค้า", posId: "6.1" },
+      "tee.apichitanon@gmail.com": { name: "นายธันยบูรณ์ อภิชิตานนท์", role: "ผู้จัดการแผนกคลังสินค้า", posId: "5.1" },
+      "aum24242@gmail.com": { name: "นายจิตรนาถ รัชราชปรวาน", role: "ผู้จัดการเขตภาคเหนือ", posId: "6.2" },
+      "aewjiraporn123@gmail.com": { name: "น.ส.จิราภรณ์ โชติสว่างศรี", role: "ผู้จัดการเขตภาคอีสาน", posId: "6.2" },
+      "m.jinda.ro@gmail.com": { name: "นายจินดา ร้อยสา", role: "เจ้าหน้าที่ IT Support", posId: "4.2" },
+      "sunisasurakhunt@gmail.com": { name: "น.ส.สุนิสา สุรขันท์", role: "เจ้าหน้าที่ Customer Service", posId: "5.5" },
+      "Jom8783@gmail.com": { name: "นายทนง อินทรประเสริฐ", role: "พนักงานขับรถรับสินค้าเข้า", posId: "5.8" },
+      "rmaliporn@gmail.com": { name: "น.ส.มะริพร ระมัยวงค์", role: "เจ้าหน้าที่ตรวจรับสินค้า", posId: "5.3" },
+      "pattaradanai2456@gmail.com": { name: "นายภัทรดนัย อุดอ่าง", role: "พนักงานตรวจสอบและจัดเรียงสินค้า", posId: "5.6" },
+      "worapong6349@gmail.com": { name: "นายวรพงษ์ ถ้ำกลาง", role: "พนักงานขับรถกระจายสินค้า (4 ล้อ)", posId: "6.4" }
+    };
+
+    function checkAuthStatus() {
+      const savedUser = localStorage.getItem("ttmg_auth_user");
+      if (savedUser) {
+        try {
+          const userObj = JSON.parse(savedUser);
+          applyAuthenticatedUser(userObj);
+          return true;
+        } catch(e) {
+          localStorage.removeItem("ttmg_auth_user");
+        }
+      }
+      document.getElementById("authOverlay").classList.remove("hidden");
+      return false;
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const input = document.getElementById("userEmailInput");
+      const email = input.value.trim().toLowerCase();
+      const errEl = document.getElementById("authErrorMsg");
+      const submitBtn = document.getElementById("loginSubmitBtn");
+
+      submitBtn.textContent = "กำลังตรวจสอบสิทธิ์...";
+      submitBtn.disabled = true;
+
+      let matchedUser = null;
+
+      // 1. ตรวจสอบผ่าน Supabase Table `employees` (หากต่อ Supabase ไว้)
+      if (supabaseClient) {
+        try {
+          const { data, error } = await supabaseClient
+            .from('employees')
+            .select('*')
+            .eq('email', email)
+            .maybeSingle();
+
+          if (data && !error) {
+            matchedUser = { name: data.name, role: data.role, posId: data.position_id || "2.2" };
+          }
+        } catch(err) {
+          console.warn("Supabase query error, fallback to local:", err);
+        }
+      }
+
+      // 2. Fallback ตรวจสอบกับ Local Whitelist
+      if (!matchedUser) {
+        matchedUser = LOCAL_AUTHORIZED_USERS[email];
+      }
+
+      // 3. อนุญาตสำหรับอีเมลองค์กร @ttmg.co.th
+      if (!matchedUser && email.endsWith("@ttmg.co.th")) {
+        const prefix = email.split("@")[0];
+        matchedUser = { name: prefix, role: "พนักงาน TTMG Express", posId: "2.2" };
+      }
+
+      submitBtn.textContent = "เข้าสู่ระบบ (Sign In) →";
+      submitBtn.disabled = false;
+
+      if (matchedUser) {
+        errEl.style.display = "none";
+        const sessionData = { email: email, name: matchedUser.name, role: matchedUser.role, posId: matchedUser.posId };
+        localStorage.setItem("ttmg_auth_user", JSON.stringify(sessionData));
+        applyAuthenticatedUser(sessionData);
+        showToast(`ยินดีต้อนรับคุณ ${matchedUser.name}`);
+      } else {
+        errEl.textContent = `อีเมล "${email}" ไม่มีสิทธิ์เข้าใช้งานระบบ กรุณาใช้อีเมลพนักงานที่ลงทะเบียนไว้`;
+        errEl.style.display = "block";
+      }
+    }
+
+    function applyAuthenticatedUser(userData) {
+      document.getElementById("authOverlay").classList.add("hidden");
+      document.getElementById("badgeUserEmail").textContent = userData.email;
+      document.getElementById("badgeUserRole").textContent = `${userData.name} (${userData.role})`;
+
+      if (userData.posId && POSITION_KPIS[userData.posId]) {
+        selectedPos = userData.posId;
+        const sel = document.getElementById("kpiPositionSelect");
+        if (sel) {
+          sel.value = selectedPos;
+          loadKpiTable();
+        }
+      }
+      fetchEvaluationHistory();
+    }
+
+    function handleLogout() {
+      if (confirm("คุณต้องการออกจากระบบหรือไม่?")) {
+        localStorage.removeItem("ttmg_auth_user");
+        location.reload();
+      }
+    }
+
+    // =========================================================================
+    // 2. DATA: 22 Core Positions (Express Courier Business)
+    // =========================================================================
+    const ALL_JDS = [
+      { id:"1.1", division:"1. สายงานบริหารระดับสูง", badgeClass:"exec", titleTh:"กรรมการผู้จัดการ", titleEn:"Managing Director (MD)", dept:"บริหาร", reportTo:"คณะกรรมการบริษัท", sheetTab:"JD-MD", objective:"กำหนดวิสัยทัศน์และกลยุทธ์การแข่งขันในธุรกิจจัดส่งพัสดุด่วนภายในประเทศ บริหารการเติบโตของยอดพัสดุ รายได้ค่าขนส่ง และควบคุมคุณภาพบริการจัดส่งด่วน (Same-Day / Next-Day SLA) ทั่วประเทศ", responsibilities:["ขยายเครือข่ายศูนย์คัดแยกหลัก (Main Sorting Hub) และศูนย์กระจายสินค้าย่อย (Sub-DC) ทั่วประเทศ","บริหารเป้าหมายยอดขายรวม (ลูกค้าวางบิล Corporate/E-Commerce และ Walk-in)","อนุมัติงบลงทุนด้านรถขนส่ง ระบบ TMS/WMS ต้นทุนค่าเที่ยววิ่ง และนโยบายการเงิน/COD","กำกับดูแล Corporate KPI ได้แก่ อัตราการส่งมอบพัสดุด่วนตรงเวลาและกำไรสุทธิ"], kpis:["รายได้ค่าขนส่งรวม (เป้า 8.0–10.0 ล้านบาท/เดือน)","อัตรากำไรสุทธิและต้นทุนต่อชิ้นพัสดุตามงบ","อัตราจัดส่งพัสดุด่วนตรงเวลาทั่วประเทศ ≥ 98.5%"], specs:"ปริญญาตรี–โท บริหารธุรกิจ/โลจิสติกส์ ประสบการณ์บริหารธุรกิจ Express Courier ≥ 10 ปี" },
+      { id:"1.2", division:"1. สายงานบริหารระดับสูง", badgeClass:"exec", titleTh:"รองกรรมการผู้จัดการ (AMD)", titleEn:"Assistant Managing Director", dept:"บริหาร", reportTo:"กรรมการผู้จัดการ (MD)", sheetTab:"JD-AMD", objective:"เชื่อมโยงการปฏิบัติการขนส่งพัสดุด่วนตั้งแต่ First-Mile, Sorting Hub, Linehaul จนถึง Last-Mile", responsibilities:["ควบคุมการทำงานร่วมกันของฝ่ายคลังคัดแยก กระจายสินค้า CS บัญชี HR และ IT","วิเคราะห์แก้ไขคอขวดในกระบวนการคัดแยกและขนส่ง (Cut-off Time, รอบปล่อยรถ Linehaul)","บริหารแผนรองรับปริมาณพัสดุช่วงแคมเปญใหญ่ (Peak Season) และการเปิดสาขาใหม่"], kpis:["อัตราการส่งมอบพัสดุด่วนตาม SLA รวมทุกภาค ≥ 98%","อัตราพัสดุตกค้างในระบบรวมทุกศูนย์ < 0.1%","ความพร้อมของอัตรากำลังคนและรถขนส่ง ≥ 95%"], specs:"ปริญญาตรีขึ้นไป ประสบการณ์บริหารปฏิบัติการขนส่งพัสดุด่วน ≥ 7 ปี" },
+      { id:"1.3", division:"1. สายงานบริหารระดับสูง", badgeClass:"exec", titleTh:"ที่ปรึกษาบริษัท", titleEn:"Company Advisor", dept:"บริหาร", reportTo:"กรรมการผู้จัดการ (MD)", sheetTab:"JD-ที่ปรึกษา.", objective:"ให้คำปรึกษากฎหมายการขนส่ง สัญญารถร่วมบริการ และการบริหารความเสี่ยงพัสดุเสียหาย/สูญหาย", responsibilities:["ทบทวนสัญญาจ้างพนักงานขับรถ สัญญารถร่วมขนส่ง และเงื่อนไขความรับผิดชอบพัสดุ","กำกับดูแลมาตรฐานระบบคุณภาพ ISO และความสอดคล้องตามกฎหมายแรงงาน/ขนส่ง"], kpis:["ข้อพิพาททางกฎหมายแรงงานและสัญญาขนส่งเป็น 0","ผ่านเกณฑ์มาตรฐานคุณภาพ ISO 100%"], specs:"ผู้ทรงคุณวุฒิด้านบริหารโลจิสติกส์หรือกฎหมาย ประสบการณ์ ≥ 10 ปี" },
+      { id:"2.1", division:"2. ฝ่ายทรัพยากรบุคคล จัดซื้อ และทรัพย์สิน", badgeClass:"hr", titleTh:"ผู้จัดการฝ่ายบริหารทรัพยากรบุคคลและจัดซื้อ", titleEn:"HR & Purchasing Manager", dept:"ทรัพยากรบุคคล / จัดซื้อ", reportTo:"MD / AMD", sheetTab:"ผจก-hr/จัดซื้อ, JD-WH-HR-MGR", objective:"บริหารอัตรากำลังคนสายขนส่งด่วนให้เพียงพอ บริหารค่าเที่ยว/OT/KPI% และจัดซื้อวัสดุสิ้นเปลืองคลังพัสดุ", responsibilities:["วางแผนสรรหา พขร. พนักงานคัดแยก และ Admin ศูนย์ให้ทันต่อการเปิดสายวิ่งรถ","ตรวจสอบสรุปขาด-ลา-มาสาย OT ค่าเที่ยว เงินพิเศษค่าตำแหน่ง และบัญชีเงินเดือน","กำหนดมาตรฐานสัญญาเงินค้ำประกันสินค้าเสียหาย/COD และการหักเคลมพัสดุ","ควบคุมการจัดซื้อสติ๊กเกอร์บาร์โค้ด ซีลล็อกตู้รถ ฟิล์มยืด และอุปกรณ์สแกน PDA"], kpis:["อัตรากำลังพลสายขนส่งพร้อมทำงาน ≥ 85%","จ่ายเงินเดือน/ค่าเที่ยว/หักเคลมตรงเวลา ผิดพลาด 0","วัสดุสิ้นเปลืองคลังพัสดุไม่ขาดสต็อกและคุมตามงบ"], specs:"อายุ 30 ปีขึ้นไป ปริญญาตรี ประสบการณ์บริหาร HR/จัดซื้อในธุรกิจขนส่ง 2–5 ปี" },
+      { id:"2.2", division:"2. ฝ่ายทรัพยากรบุคคล จัดซื้อ และทรัพย์สิน", badgeClass:"hr", titleTh:"เจ้าหน้าที่ทรัพยากรบุคคล (HR Officer)", titleEn:"Human Resources Officer", dept:"ทรัพยากรบุคคล", reportTo:"ผู้จัดการฝ่าย HR และจัดซื้อ", sheetTab:"JD-HR.", objective:"สรรหาพนักงานสายขนส่งด่วน ออกรหัสสายวิ่ง พขร. ควบคุมสัญญาเงินค้ำประกัน และตัดรอบหักเคลมพัสดุ", responsibilities:["คัดกรอง สัมภาษณ์ ตรวจสอบใบขับขี่ และบรรจุพนักงานขับรถและพนักงานคลังให้ทันเวลา","ออกรหัสพนักงาน (รหัส 6 ออฟฟิศ, รหัส 8 พขร., รหัส 9 เอ้าซอส, รหัส 98 ทีม Fast)","ทำหนังสือยินยอมหักเงินประกันสินค้าเสียหาย และคืนเงินค้ำประกันเมื่อพนักงานลาออก","ตรวจเช็ครายการเคลมพัสดุ (สถานะ 77) ให้พนักงานเซ็นรับทราบและลงลิงก์หักเคลมตรงรอบ"], kpis:["สรรหาทดแทน พขร./พนักงานคลังทันกำหนด ≥ 90%","สัญญาเงินค้ำประกันและตัดรอบหักเคลมครบถ้วน 100%","ความถูกต้องของรหัสพนักงานและสถิติขาด-ลา-มาสาย 100%"], specs:"อายุ 18 ปีขึ้นไป วุฒิอนุปริญญา–ปริญญาตรี เข้าใจงานขนส่งพัสดุด่วนและงานเคลม" },
+      { id:"2.3", division:"2. ฝ่ายทรัพยากรบุคคล จัดซื้อ และทรัพย์สิน", badgeClass:"hr", titleTh:"พนักงานจัดซื้อและทรัพย์สิน", titleEn:"Procurement & Asset Officer", dept:"จัดซื้อและทรัพย์สิน", reportTo:"ผู้จัดการฝ่าย HR และจัดซื้อ", sheetTab:"JD-จัดซื้อและทรัพย์สิน.", objective:"จัดหาวัสดุสิ้นเปลืองงานคัดแยกและขนส่งพัสดุด่วน และควบคุมทะเบียนทรัพย์สินอุปกรณ์หน้างานทุกศูนย์สาขา", responsibilities:["เปรียบเทียบราคาและออก PO ซื้อสติ๊กเกอร์บาร์โค้ด ฟิล์มยืด ซีลล็อกตู้รถ และยูนิฟอร์ม","ควบคุม Safety Stock และจัดส่งเบิกจ่ายให้คลังหลักและศูนย์ต่างจังหวัดทันเวลา","ทำทะเบียนคุมทรัพย์สินและตรวจนับจริง (เครื่องยิงบาร์โค้ด PDA, เครื่องพิมพ์, เครื่องชั่ง)"], kpis:["วัสดุสิ้นเปลืองคลังพัสดุพร้อมใช้งาน ไม่ขาดสต็อก 100%","ทะเบียนคุมอุปกรณ์สแกน/เครื่องพิมพ์ตรงตามจริง 100%","ความพึงพอใจของคลังและสาขาต่อการเบิกจ่าย ≥ 85%"], specs:"อนุปริญญา–ปริญญาตรี ทักษะเจรจาต่อรองและควบคุมสต็อกพัสดุ" },
+      { id:"3.1", division:"3. ฝ่ายบัญชีและการเงิน", badgeClass:"acc", titleTh:"ผู้จัดการฝ่ายบัญชีและการเงิน", titleEn:"Accounting & Finance Manager", dept:"บัญชีและการเงิน", reportTo:"กรรมการผู้จัดการ (MD)", sheetTab:"JD-ACC-MGR", objective:"บริหารระบบบัญชีและการเงิน ควบคุมกระแสเงินสด การกระทบยอดเงิน COD และการเบิกจ่ายค่าเที่ยวรถ", responsibilities:["วางระบบควบคุมกระแสเงินสดรายวัน และการกระทบยอดเงินสด Walk-in / เงิน COD ทุกสาขา","ตรวจสอบการปิดงบการเงินประจำเดือน และยื่นภาษี (ภ.พ.30, ภ.ง.ด. หัก ณ ที่จ่ายขนส่ง 1%)","ควบคุมการวางบิลลูกค้าสัญญา และการอนุมัติจ่ายค่าเที่ยวรถร่วม/ค่าน้ำมัน/เงินคืน COD"], kpis:["ปิดงบการเงินภายในวันที่ 7 และยื่นภาษีตรงเวลา 100%","กระทบยอดเงิน COD และเงินสดทุกสาขาตรงกัน 100%","บริหารสภาพคล่องทางการเงินตามแผนงบประมาณ"], specs:"ปริญญาตรี–โท สาขาบัญชี (มี CPD) ประสบการณ์บริหารบัญชีขนส่ง ≥ 5 ปี" },
+      { id:"3.2", division:"3. ฝ่ายบัญชีและการเงิน", badgeClass:"acc", titleTh:"เจ้าหน้าที่บัญชีการเงินรับ (AR & COD)", titleEn:"AR & COD Finance Officer", dept:"บัญชีและการเงิน", reportTo:"ผู้จัดการฝ่ายบัญชีและการเงิน", sheetTab:"JD-พนักงานบัญชีการเงินรับ.", objective:"สรุปยอดพัสดุวางบิลลูกค้าเครดิต และกระทบยอดเงินโอนค่าส่งพัสดุ Walk-in และเงิน COD รายวัน", responsibilities:["ตรวจสอบใบรายการส่งพัสดุเพื่อออกใบแจ้งหนี้ลูกค้าวางบิล (~9.5M/ด.) และยอด Walk-in (~0.5M/ด.)","กระทบยอดเงินโอนเข้าบัญชีรายวันจากศูนย์สาขา เทียบกับสถานะจัดส่งสำเร็จ (สถานะ 18)","จัดทำรายงานอายุลูกหนี้ (AR Aging Report) และติดตามหนี้ค้างชำระ"], kpis:["วางบิลลูกค้าเครดิตถูกต้องตรงรอบ 100%","กระทบยอดเงินรับ Walk-in และ COD ปิดจบใน T+1 (100%)","ควบคุมลูกหนี้ค้างชำระเกินกำหนด (Overdue AR) < 2%"], specs:"ปริญญาตรี บัญชี/การเงิน เชี่ยวชาญ Excel สำหรับกระทบยอดข้อมูลพัสดุ" },
+      { id:"3.3", division:"3. ฝ่ายบัญชีและการเงิน", badgeClass:"acc", titleTh:"เจ้าหน้าที่บัญชีการเงินจ่าย (AP & Fleet)", titleEn:"AP & Fleet Settlement Officer", dept:"บัญชีและการเงิน", reportTo:"ผู้จัดการฝ่ายบัญชีและการเงิน", sheetTab:"JD-พนักงานบัญชีการเงินจ่าย.", objective:"ตรวจสอบเอกสารเบิกจ่ายค่าเที่ยวรถขนส่ง ค่าน้ำมัน ค่าซ่อมบำรุง เงินโอนคืน COD และค่าชดเชยเคลม", responsibilities:["ตรวจสอบใบสรุปเที่ยววิ่งรถ 6 ล้อ/4 ล้อ บิลน้ำมันเทียบระยะทาง และบิลค่าซ่อมบำรุง","จัดทำรายการโอนเงินคืน COD ให้ผู้ส่งตามรอบ และตั้งเบิกจ่ายเงินชดเชยเคลมพัสดุ","บันทึกบัญชีเจ้าหนี้และออกหนังสือรับรองหักภาษี ณ ที่จ่ายครบถ้วน"], kpis:["ตรวจสอบเบิกจ่ายค่าเที่ยวรถ/น้ำมัน/COD ถูกต้อง 100%","โอนเงินคืน COD และจ่ายค่าเที่ยวรถตรงเวลา 100%","ออกหนังสือรับรองหักภาษี ณ ที่จ่ายครบถ้วน 100%"], specs:"อนุปริญญา–ปริญญาตรี บัญชี/การเงิน ประสบการณ์ 1–3 ปี" },
+      { id:"4.1", division:"4. ฝ่ายเทคโนโลยีสารสนเทศ (IT)", badgeClass:"it", titleTh:"ผู้จัดการฝ่าย IT", titleEn:"IT Manager", dept:"IT", reportTo:"กรรมการผู้จัดการ (MD)", sheetTab:"JD-IT-MGR", objective:"บริหารระบบสารสนเทศ ระบบขนส่งพัสดุด่วน (TMS/WMS) และระบบ Real-time Tracking ให้เสถียร 24 ชม.", responsibilities:["ดูแล Server ฐานข้อมูลสถานะพัสดุกลาง และเครือข่ายคลังหลัก–ศูนย์สาขาทั่วประเทศ","บริหารการพัฒนาระบบสแกนบาร์โค้ดผ่าน PDA/มือถือ พขร. และการเชื่อม API ลูกค้า","วางแผนสำรองข้อมูลและควบคุมทีม IT Support / Data Admin"], kpis:["System Uptime ของระบบ TMS และฐานข้อมูล ≥ 99.5%","ส่งมอบโครงการพัฒนาระบบตรงตามแผน 100%","กู้คืนระบบฉุกเฉินภายใน 1 ชั่วโมง"], specs:"ปริญญาตรีขึ้นไป IT/Computer Science ประสบการณ์ ≥ 5 ปี" },
+      { id:"4.2", division:"4. ฝ่ายเทคโนโลยีสารสนเทศ (IT)", badgeClass:"it", titleTh:"เจ้าหน้าที่ IT Support / Data Admin", titleEn:"IT Support & Parcel Data Admin", dept:"IT", reportTo:"ผู้จัดการฝ่าย IT", sheetTab:"JD-IT SUPPORT., JD-Data admin", objective:"ดูแลเครื่องพิมพ์บาร์โค้ด สแกนเนอร์ เครือข่ายสาขา และจัดการปิดสถานะพัสดุพิเศษในฐานข้อมูล", responsibilities:["ดูแลซ่อมบำรุงเครื่องพิมพ์สติ๊กเกอร์บาร์โค้ด เครื่องยิงบาร์โค้ด PDA และอินเทอร์เน็ตสาขา","ช่วยเหลือผู้ใช้งานหน้าคลังและศูนย์กระจายสินค้าในการคีย์ข้อมูลและพิมพ์ Manifest","ตรวจสอบและปิดสถานะพัสดุพิเศษตามระเบียบ (รหัสสถานะ 128 ปิดสถานะ Data Admin)"], kpis:["ปิดเคสซ่อมอุปกรณ์หน้าคลังภายใน 2 ชม. ≥ 90%","ความพร้อมของเครื่องพิมพ์บาร์โค้ดและ PDA 100%","ความถูกต้องในการปิดสถานะพัสดุ (รหัส 128) 100%"], specs:"อนุปริญญา–ปริญญาตรี คอมพิวเตอร์/IT เชี่ยวชาญฮาร์ดแวร์บาร์โค้ดและฐานข้อมูล" },
+      { id:"4.3", division:"4. ฝ่ายเทคโนโลยีสารสนเทศ (IT)", badgeClass:"it", titleTh:"นักพัฒนาเว็บไซต์ / โปรแกรมเมอร์", titleEn:"Web Programmer / TMS Developer", dept:"IT", reportTo:"ผู้จัดการฝ่าย IT", sheetTab:"JD-IT-MGR", objective:"พัฒนาระบบเว็บติดตามพัสดุด่วน (Parcel Tracking) ระบบอัปโหลด E-POD และ Dashboard ขนส่ง", responsibilities:["พัฒนาระบบรองรับรหัสสถานะพัสดุครบวงจร (สถานะ 1 ถึง 18, 31–33, 77 และ 128)","พัฒนาหน้าเว็บเช็คสถานะพัสดุเรียลไทม์และระบบแนบรูปถ่าย/ลายเซ็นรับของ (E-POD)","สร้างรายงานสรุปยอดพัสดุค้างรายวัน (Daily Backlog) และสถิติ SLA รายศูนย์"], kpis:["ระบบ Tracking & E-POD ซิงค์ข้อมูลเรียลไทม์ 100%","ส่งมอบฟีเจอร์ระบบขนส่งตรงตามกำหนด 100%","Production Bug Rate ที่กระทบข้อมูลพัสดุเป็น 0"], specs:"ปริญญาตรี วิศวกรรมซอฟต์แวร์/วิทยาการคอมพิวเตอร์" },
+      { id:"5.1", division:"5. ฝ่ายคลังสินค้าและบริการลูกค้า", badgeClass:"wh", titleTh:"ผู้จัดการฝ่ายคลังสินค้า (ศูนย์คัดแยกหลัก)", titleEn:"Main Sorting Hub Manager", dept:"คลังสินค้า", reportTo:"รองกรรมการผู้จัดการ (AMD)", sheetTab:"JD-ผู้จัดการคลังสินค้า.", objective:"บริหารศูนย์คัดแยกพัสดุหลัก (Main Sorting Hub) ควบคุมการรับเข้า คัดแยก และปล่อยรถ Linehaul ตรงเวลา", responsibilities:["บริหารการรับพัสดุขาเข้า คัดแยกตามศูนย์ปลายทาง (Cross-docking) และโหลดขึ้นรถขาออก","ป้องกันพัสดุตกค้างค้างคลัง (Zero Backlog) พัสดุหลงศูนย์ (Missort) และพัสดุเสียหาย","ควบคุมตารางเวลาปล่อยรถขนย้าย 6 ล้อ (Linehaul Cut-off) สู่ศูนย์ต่างจังหวัดและปริมณฑล"], kpis:["อัตราพัสดุตกค้างในคลังคัดแยก < 0.1% ต่อเดือน","อัตราพัสดุหลงศูนย์และชำรุดเสียหายในคลัง < 0.05%","ปล่อยรถขนย้าย 6 ล้อตรงตามตารางเวลา ≥ 98%"], specs:"ปริญญาตรี โลจิสติกส์ ประสบการณ์บริหารคลังคัดแยกพัสดุด่วน ≥ 5 ปี" },
+      { id:"5.2", division:"5. ฝ่ายคลังสินค้าและบริการลูกค้า", badgeClass:"wh", titleTh:"ผู้ช่วยผู้จัดการฝ่ายคลังสินค้า / หัวหน้าส่วน", titleEn:"Assistant Sorting Hub Manager", dept:"คลังสินค้า", reportTo:"ผู้จัดการฝ่ายคลังสินค้า", sheetTab:"JD-หัวหน้าส่วนคลังสินค้า.", objective:"ควบคุมหน้าลานคัดแยกพัสดุรายกะ แก้ไขปัญหาคอขวดช่วง Peak Hour และดูแลความปลอดภัย", responsibilities:["กำกับดูแลหัวหน้าคลังเข้า–ออก และทีมคัดแยกให้ระบายพัสดุหมดภายในรอบกะ","บริหารคิวรถเทียบท่าโหลดสินค้า (Loading Bay) ไม่ให้รถติดสะสมหน้าคลัง","ตรวจสอบการสแกนปิดรอบกะและสรุปรายงานยอดพัสดุผ่านคลังรายวัน"], kpis:["เคลียร์พัสดุผ่านคลังคัดแยกจบ 100% ทุกรอบกะ","อุบัติเหตุหน้าท่าโหลดสินค้าเป็น 0 ครั้ง","ระบายรถช่วงพัสดุเข้าหนาแน่นเสร็จภายใน ≤ 45 นาที/คัน"], specs:"อนุปริญญา–ปริญญาตรี ประสบการณ์คลังคัดแยก 3 ปีขึ้นไป" },
+      { id:"5.3", division:"5. ฝ่ายคลังสินค้าและบริการลูกค้า", badgeClass:"wh", titleTh:"หัวหน้าส่วนงานคลังสินค้าเข้า (Inbound)", titleEn:"Inbound Sorting Supervisor", dept:"คลังสินค้าเข้า", reportTo:"ผู้จัดการคลังสินค้า", sheetTab:"JD-หัวหน้าคลังสินค้าเข้า.", objective:"ควบคุมการตรวจรับพัสดุจากรถ First-Mile ยิงสถานะรับเข้าระบบ และแยกโซนภูมิภาค", responsibilities:["ควบคุมการลงพัสดุ ตรวจนับจำนวนชิ้นและสภาพกล่องเทียบใบรายการ","กำกับดูแลการยิงบาร์โค้ดรับเข้า (สถานะ 1 รับเข้าระบบ) ทันทีที่ลงจากรถ","คัดแยกเบื้องต้นเข้าโซนพักพัสดุตามภาค และแยกพัสดุที่มีปัญหาแจ้ง CS ทันที"], kpis:["ยอดตรวจรับพัสดุขาเข้าตรงกับใบกำกับ 100%","ยิงสถานะรับเข้าระบบเสร็จภายใน ≤ 30 นาที/คัน","แยกพัสดุเข้าโซนภูมิภาคถูกต้อง ไม่วางสลับโซน 100%"], specs:"อนุปริญญาขึ้นไป ประสบการณ์คลังสินค้า 2 ปีขึ้นไป" },
+      { id:"5.4", division:"5. ฝ่ายคลังสินค้าและบริการลูกค้า", badgeClass:"wh", titleTh:"หัวหน้าส่วนงานคลังสินค้าออก (Outbound)", titleEn:"Outbound & Linehaul Supervisor", dept:"คลังสินค้าออก", reportTo:"ผู้จัดการคลังสินค้า", sheetTab:"JD-หัวหน้าคลังสินค้าออก. ", objective:"ควบคุมการคัดแยกพัสดุลงศูนย์ปลายทาง การสแกนจัดขึ้นรถ และการปิดบรรทุกรถ Linehaul", responsibilities:["ควบคุมการคัดแยกพัสดุ (สถานะ 6) ลงตามช่องศูนย์ปลายทาง ป้องกันพัสดุหลงศูนย์","กำกับดูแลการสแกนจัดพัสดุขึ้นรถ (สถานะ 7) และการปิดบรรทุก/ล็อกซีลตู้ (สถานะ 8)","ควบคุมเวลาปล่อยรถขนย้าย 6 ล้อ (สถานะ 5 ออกจากศูนย์) ให้ทัน Cut-off Time"], kpis:["พัสดุหลงศูนย์ปลายทาง (Missort) เป็น 0 กล่อง","ปิดบรรทุกและปล่อยรถขนย้ายตรงตารางเวลา 100%","พัสดุบุบ/เสียหายจากการจัดเรียงขึ้นตู้เป็น 0 เคส"], specs:"อนุปริญญาขึ้นไป ประสบการณ์คลังขาออกและจัดสายรถ 2 ปีขึ้นไป" },
+      { id:"5.5", division:"5. ฝ่ายคลังสินค้าและบริการลูกค้า", badgeClass:"wh", titleTh:"เจ้าหน้าที่บริการลูกค้า (CS Officer)", titleEn:"Express Customer Service & Claim Officer", dept:"Customer Service", reportTo:"ผู้จัดการฝ่าย CS", sheetTab:"JD-พนักงานบริการลูกค้า.", objective:"ติดตามสถานะพัสดุด่วน แก้ไขปัญหาพัสดุตกค้าง ประสานงานเปลี่ยนที่อยู่ และจัดการเคสเคลม", responsibilities:["ติดตามงานค้างในระบบรายวัน ประสานงานศูนย์ปลายทางและ พขร. เพื่อเร่งนำจ่าย","รับแจ้งฝากส่ง (สถานะ 31) เปลี่ยนที่อยู่จัดส่ง (สถานะ 32) และตอบลูกค้าทุกช่องทาง","รับเรื่องร้องเรียนและตรวจสอบเคสเคลมพัสดุ (สถานะ 77) สรุปส่งต่อ HR และบัญชี"], kpis:["งานค้างในระบบเทียบจำนวนพัสดุทั้งหมด < 0.1%","ลูกค้าร้องเรียนทุกช่องทางสุทธิ < 3 ครั้ง/เดือน","คะแนนประเมินความพึงพอใจลูกค้า > 90% และเคลมครบ"], specs:"อนุปริญญา–ปริญญาตรี ทักษะสื่อสารและแก้ไขปัญหาเฉพาะหน้าดีเยี่ยม" },
+      { id:"5.6", division:"5. ฝ่ายคลังสินค้าและบริการลูกค้า", badgeClass:"wh", titleTh:"พนักงานตรวจสอบและจัดเรียงสินค้า (Checker/Sorter)", titleEn:"Parcel Checker & Sorter", dept:"คลังสินค้าเข้า–ออก", reportTo:"หัวหน้าส่วนงานคลังสินค้า", sheetTab:"JD-พนักงานเช็คเกอร์., JD-พนักงานจัดเรียงสินค้า.", objective:"ตรวจเช็คสภาพกล่องพัสดุ ยิงบาร์โค้ดคัดแยกตามศูนย์ปลายทาง และจัดเรียงขึ้นพาเลท/ตู้รถอย่างปลอดภัย", responsibilities:["ตรวจเช็คจำนวนและสภาพกล่องพัสดุ และคัดแยกตามรหัสจังหวัด/ศูนย์สาขา","ยิงสแกนบาร์โค้ดสถานะ 6 (คัดแยก) และสถานะ 7 (จัดขึ้นรถ) ครบทุกชิ้น","จัดเรียงพัสดุตามหลักความปลอดภัย (หนักวางล่าง เบาวางบน ห้ามโยนพัสดุ)"], kpis:["สแกนบาร์โค้ดครบและคัดแยกถูกโซน 100%","จัดเรียงปลอดภัย พัสดุเสียหายจากการโยนเป็น 0"], specs:"ม.3–ปวช. ขึ้นไป ร่างกายแข็งแรง รอบคอบในการอ่านรหัสศูนย์" },
+      { id:"5.7", division:"5. ฝ่ายคลังสินค้าและบริการลูกค้า", badgeClass:"wh", titleTh:"เจ้าหน้าที่ Admin คลังสินค้า", titleEn:"Sorting Hub Admin Officer", dept:"Admin คลัง", reportTo:"หัวหน้าส่วนงานคลังสินค้า", sheetTab:"JD-พนักงานแอดมิน.", objective:"คีย์ข้อมูลพัสดุ พิมพ์ใบปะหน้าบาร์โค้ด ออกใบกำกับรถขนส่ง (Manifest) และเคลียร์งานค้างในระบบ", responsibilities:["บันทึกข้อมูลรับพัสดุ พิมพ์สติ๊กเกอร์บาร์โค้ด และออกใบ Manifest ประจำรถขนย้าย","ตรวจสอบรายการพัสดุค้างสถานะในระบบคลังและประสานงานเคลียร์ยอดรายกะ","สรุปรายงานปริมาณพัสดุเข้า–ออกและเวลาปล่อยรถประจำวัน"], kpis:["% งานค้างในระบบคลังสินค้า ≤ 0.1%","ออกเอกสารใบกำกับรถ (Manifest) ถูกต้องทันเวลา 100%"], specs:"ปวส.–ปริญญาตรี ใช้คอมพิวเตอร์และ Excel คล่องแคล่ว" },
+      { id:"5.8", division:"5. ฝ่ายคลังสินค้าและบริการลูกค้า", badgeClass:"wh", titleTh:"พนักงานขับรถรับสินค้าเข้า / รถขนย้าย 6 ล้อ", titleEn:"First-Mile Pickup & 6-Wheel Linehaul Driver", dept:"รถขนย้าย / Admin", reportTo:"ผู้จัดการแผนกรถขนย้าย", sheetTab:"JD-พนักงานขับรถขนย้าย(6ล้อ).", objective:"ขับรถเข้ารับพัสดุจากผู้ส่งต้นทาง (First-Mile) และขับรถ 6 ล้อขนย้ายพัสดุข้ามภาค (Linehaul) ตรงเวลา", responsibilities:["ขับรถเข้ารับพัสดุต้นทาง (สถานะ 2, 3) สแกนรับครบทุกชิ้นและนำส่งเข้าคลังคัดแยก","ขับรถ 6 ล้อขนย้ายพัสดุจากคลังหลักไปยังศูนย์ต่างจังหวัดตามตารางเวลาและล็อกซีลตู้รถ","ดูแลสภาพรถ ขับขี่ปลอดภัย และแต่งกายสุภาพตามระเบียบบริษัท"], kpis:["งานค้างบนรถ < 3 ชิ้น (เป้า 0 ชิ้น)","อุบัติเหตุและข้อร้องเรียนเรื่องการแต่งกาย/มารยาท = 0 ครั้ง","คะแนนประเมินจากลูกค้า > 90% และวิ่งรถตรงเวลา"], specs:"มีใบขับขี่รถยนต์ / ท.2 (สำหรับ 6 ล้อ) ชำนาญเส้นทาง" },
+      { id:"6.1", division:"6. ฝ่ายกระจายสินค้า", badgeClass:"dist", titleTh:"ผู้จัดการฝ่ายกระจายสินค้า (Last-Mile)", titleEn:"National Last-Mile Distribution Manager", dept:"กระจายสินค้า", reportTo:"รองกรรมการผู้จัดการ (AMD)", sheetTab:"JD-DC-MGR", objective:"บริหารเครือข่ายศูนย์กระจายสินค้าปลายทางทั่วประเทศ และควบคุมคุณภาพการนำจ่ายถึงมือผู้รับ (Last-Mile SLA)", responsibilities:["กำกับดูแลศูนย์กระจายสินค้าทั้ง 4 ภาค ให้นำจ่ายพัสดุด่วนจบภายในวัน","บริหารอัตราความสำเร็จในการนำจ่ายครั้งแรก (First-Attempt Delivery) และลดพัสดุตีกลับ","วางแผนโซนวิ่งรถและควบคุมต้นทุนค่าน้ำมัน/ค่าเที่ยวต่อชิ้นพัสดุ"], kpis:["อัตราความสำเร็จในการนำจ่ายทั่วประเทศ ≥ 98.0%","ควบคุมอัตราพัสดุค้างนำจ่ายเกิน SLA < 0.5%","ควบคุมต้นทุนค่าน้ำมันและค่าเที่ยวได้ตามงบประมาณ"], specs:"ปริญญาตรีขึ้นไป โลจิสติกส์ ประสบการณ์บริหารศูนย์กระจายพัสดุด่วน ≥ 5 ปี" },
+      { id:"6.2", division:"6. ฝ่ายกระจายสินค้า", badgeClass:"dist", titleTh:"ผู้จัดการเขต (เหนือ / อีสาน / ใต้และตะวันออก / กลาง)", titleEn:"Regional Express Distribution Manager", dept:"กระจายสินค้า (ภูมิภาค)", reportTo:"ผู้จัดการฝ่ายกระจายสินค้า", sheetTab:"JD-ผู้จัดการเขตภาคเหนือ.", objective:"บริหารศูนย์กระจายสินค้าย่อยในเขต ควบคุมทีม Admin ศูนย์ และ พขร. ให้นำจ่ายครบและส่งเงิน COD ตรงเวลา", responsibilities:["กำกับดูแลศูนย์ย่อยประจำจังหวัดในเขตพื้นที่รับผิดชอบ","ควบคุมการปล่อยรถนำจ่ายเช้าตรู่ให้ส่งถึงมือผู้รับทันภายในวัน","ตรวจสอบการเคลียร์พัสดุรอส่งใหม่ (สถานะ 11) และความถูกต้องของเงิน COD ประจำเขต"], kpis:["อัตราความสำเร็จในการนำจ่ายประจำเขต ≥ 98.0%","เคลียร์ยอดเงิน COD ครบ 100% และลดข้อร้องเรียนในเขต","บริหารอัตรากำลัง พขร. เปิดสายวิ่งครบ 100% ทุกวัน"], specs:"ปริญญาตรี ประสบการณ์บริหารศูนย์กระจายพัสดุระดับภูมิภาค ≥ 3 ปี" },
+      { id:"6.3", division:"6. ฝ่ายกระจายสินค้า", badgeClass:"dist", titleTh:"เจ้าหน้าที่ Admin ศูนย์กระจายสินค้า (DC Admin)", titleEn:"Sub-DC Admin & Dispatch Officer", dept:"กระจายสินค้า", reportTo:"ผู้จัดการเขต", sheetTab:"JD ศูนย์กระจาย", objective:"สแกนรับพัสดุเข้าศูนย์ย่อย จ่ายงานขึ้นรถนำจ่าย ติดตามปิดสถานะส่งสำเร็จ และสรุปยอดเงิน COD รายวัน", responsibilities:["สแกนรับพัสดุจากรถขนย้ายเข้าศูนย์ (สถานะ 4) และสแกนจ่ายงานให้ พขร. นำจ่าย (สถานะ 9)","ติดตามการปิดสถานะจัดส่งสำเร็จ (สถานะ 18) และตรวจสอบหลักฐาน POD","รับเคลียร์เงินสด/เงิน COD จาก พขร. โอนเข้าบริษัท และจัดการพัสดุรอส่งใหม่ (11) หรือตีกลับ (10/14)"], kpis:["สแกนอัปเดตสถานะพัสดุประจำศูนย์ครบ 100% ในวัน","รับเคลียร์และโอนเงิน COD ยอดตรง 100% ทุกวัน","เคลียร์พัสดุรอส่งใหม่และตีกลับครบ 100% ทุกเย็น"], specs:"ปวช.–ปริญญาตรี ใช้คอมพิวเตอร์และระบบติดตามพัสดุได้ดี" },
+      { id:"6.4", division:"6. ฝ่ายกระจายสินค้า", badgeClass:"dist", titleTh:"พนักงานขับรถกระจายสินค้า (4 ล้อ / 2 ล้อ — Courier)", titleEn:"Last-Mile Express Courier Driver", dept:"กระจายสินค้า", reportTo:"ผู้จัดการเขต / หัวหน้าศูนย์", sheetTab:"JD-พนักงานขับรถกระจาย(4ล้อ).", objective:"นำจ่ายพัสดุด่วนถึงมือผู้รับปลายทาง เก็บเงินปลายทาง (COD) และบันทึกหลักฐานการรับพัสดุ (E-POD) ครบถ้วน", responsibilities:["สแกนรับงานนำจ่าย (สถานะ 9) และจัดเรียงพัสดุขึ้นรถตามลำดับจุดส่ง","โทรติดต่อผู้รับล่วงหน้า เก็บเงิน COD และถ่ายรูป/ลายเซ็นผู้รับเข้าระบบ (สถานะ 18)","อัปเดตสถานะทันทีกรณีส่งไม่สำเร็จ (สถานะ 11/31/32) และนำเงิน COD ส่งคืนศูนย์ทุกเย็น"], kpis:["อัตราความสำเร็จนำจ่ายรายวัน ≥ 98% (งานค้างบนรถ < 3 ชิ้น)","บันทึกหลักฐาน POD และส่งมอบเงิน COD ครบถ้วน 100%","อุบัติเหตุและข้อร้องเรียนจากลูกค้า = 0 ครั้ง"], specs:"มีใบขับขี่ถูกต้อง ชำนาญเส้นทางในพื้นที่ ใช้แอปขนส่งคล่องแคล่ว ซื่อสัตย์" },
+      { id:"6.5", division:"6. ฝ่ายกระจายสินค้า", badgeClass:"dist", titleTh:"พนักงานขับรถกระจายสินค้าด่วนพิเศษ (Fast / Same-Day)", titleEn:"Same-Day & Fast Express Courier", dept:"กระจายสินค้า (ทีม Fast)", reportTo:"หัวหน้าส่วนกระจายสินค้าภาคกลาง", sheetTab:"JD-พนักงานขับรถกระจาย(fast).", objective:"ให้บริการรับ–ส่งพัสดุด่วนพิเศษ (Same-Day Express) ในเขตกรุงเทพฯ และปริมณฑลภายในกรอบเวลาเร่งด่วน", responsibilities:["รับคำสั่งงานด่วนพิเศษจาก Admin Fast วิ่งรับและส่งตรงถึงผู้รับทันทีภายใน SLA","สแกนอัปเดตสถานะและแนบรูปถ่าย POD แบบเรียลไทม์ทุกจุด","ดูแลพัสดุด่วนพิเศษไม่ให้ชำรุด และรักษามาตรฐานการบริการระดับพรีเมียม"], kpis:["จัดส่งด่วนพิเศษตรงตามกรอบเวลา SLA 100% ทุกเที่ยว","ความพึงพอใจลูกค้า ≥ 95% และข้อร้องเรียนเป็น 0"], specs:"มีใบขับขี่ ชำนาญเส้นทางและทางลัดใน กทม.–ปริมณฑล คล่องตัวสูง" }
+    ];
+
+    // =========================================================================
+    // 3. DATA: KPI Items for ALL 22 Main Positions
+    // =========================================================================
+    const POSITION_KPIS = {
+      "1.1": [
+        { no:1, title:"รายได้ค่าขนส่งพัสดุด่วนรวมทั้งบริษัท (SALE COMPANY)", desc:"ยอดวางบิล ~9.5M + Walk-in ~0.5M", target:"8,000,000 บ.", weight:40, criteria:{A:"≥ 8.4M", B:"8.2M", C:"8.0M", D:"7.88M", F:"≤ 7.879M"}, defaultActual:"10,000,000 บ.", defaultGrade:"A" },
+        { no:2, title:"อัตรากำไรสุทธิและการควบคุมต้นทุนต่อชิ้นพัสดุ", desc:"บริหารต้นทุน Linehaul & Last-Mile", target:"ตามแผนงบ", weight:30, criteria:{A:"เกินเป้า ≥ 5%", B:"ตามแผน", C:"ต่ำกว่าเป้า < 2%", D:"ต่ำกว่าเป้า 2-5%", F:"ต่ำกว่าเป้า > 5%"}, defaultActual:"ตามแผนงบ", defaultGrade:"B" },
+        { no:3, title:"อัตราการจัดส่งพัสดุด่วนตรงเวลาทั่วประเทศ (National SLA)", desc:"สัดส่วนพัสดุด่วนนำจ่ายตรงเวลา", target:"≥ 98.5%", weight:30, criteria:{A:"≥ 99.0%", B:"98.5-98.9%", C:"97.5-98.4%", D:"96.0-97.4%", F:"< 96.0%"}, defaultActual:"99.1%", defaultGrade:"A" }
+      ],
+      "1.2": [
+        { no:1, title:"อัตราความสำเร็จการส่งมอบพัสดุด่วนตาม SLA รวมทุกสายงาน", desc:"เชื่อมโยง First-Mile ถึง Last-Mile", target:"≥ 98.0%", weight:40, criteria:{A:"≥ 98.5%", B:"98.0-98.4%", C:"97.0-97.9%", D:"95.0-96.9%", F:"< 95.0%"}, defaultActual:"98.6%", defaultGrade:"A" },
+        { no:2, title:"การควบคุมอัตราพัสดุตกค้างในระบบรวมทุกศูนย์ (Total Backlog)", desc:"เทียบจำนวนพัสดุทั้งหมด", target:"< 0.1%", weight:30, criteria:{A:"< 0.1%", B:"0.1-0.19%", C:"0.2-0.29%", D:"0.3-0.49%", F:"≥ 0.5%"}, defaultActual:"0.08%", defaultGrade:"A" },
+        { no:3, title:"ความพร้อมของอัตรากำลังคนและรถขนส่งทุกสาขา", desc:"รวมช่วงแคมเปญ Peak Season", target:"≥ 95%", weight:30, criteria:{A:"≥ 95%", B:"90-94%", C:"85-89%", D:"80-84%", F:"< 80%"}, defaultActual:"94%", defaultGrade:"B" }
+      ],
+      "1.3": [
+        { no:1, title:"ความรัดกุมของสัญญาขนส่งและการลดข้อพิพาทกฎหมาย/แรงงาน", desc:"สัญญารถร่วมและค้ำประกัน พขร.", target:"0 ข้อพิพาท", weight:50, criteria:{A:"0 ข้อพิพาท", B:"ยุติใน 7 วัน", C:"ยุติใน 15 วัน", D:"ยุติใน 30 วัน", F:"เกิดคดีความเสียหาย"}, defaultActual:"0 ข้อพิพาท", defaultGrade:"A" },
+        { no:2, title:"การรักษามาตรฐานคุณภาพ ISO และระเบียบปฏิบัติงานขนส่ง", desc:"ผ่านการตรวจประเมินประจำปี", target:"ผ่าน 100%", weight:50, criteria:{A:"ผ่านไร้ CAR", B:"Minor CAR 1", C:"Minor CAR 2-3", D:"Major CAR 1", F:"ไม่ผ่านการรับรอง"}, defaultActual:"ผ่านไร้ CAR", defaultGrade:"A" }
+      ],
+      "2.1": [
+        { no:1, title:"อัตรากำลังพลสายปฏิบัติการขนส่งด่วนพร้อมทำงาน", desc:"พขร., คัดแยก, Admin ศูนย์", target:"≥ 85%", weight:35, criteria:{A:"≥ 90%", B:"85-89%", C:"80-84%", D:"75-79%", F:"< 75%"}, defaultActual:"91%", defaultGrade:"A" },
+        { no:2, title:"ความถูกต้องตรงเวลาในการจ่ายเงินเดือน/ค่าเที่ยว/หักเคลม", desc:"ตรวจก่อนโอนจ่าย", target:"ตรงเวลา/ผิด 0", weight:35, criteria:{A:"ตรงเวลา ผิด 0", B:"แก้ทันก่อนโอน 1", C:"ล่าช้า ≤ 1 วัน", D:"ล่าช้า 2 วัน", F:"ล่าช้า > 2 วัน"}, defaultActual:"ตรงเวลา ผิด 0", defaultGrade:"A" },
+        { no:3, title:"ประสิทธิภาพการจัดซื้อวัสดุคลังพัสดุและคุมงบประมาณ", desc:"สติ๊กเกอร์บาร์โค้ด/ซีลล็อก/PDA", target:"ไม่ขาดสต็อก", weight:30, criteria:{A:"ประหยัดงบ ≥ 5%", B:"คุมได้ตามงบ", C:"เกินงบ ≤ 2%", D:"เกินงบ 3-5%", F:"ของขาดสต็อก"}, defaultActual:"คุมได้ตามงบ", defaultGrade:"B" }
+      ],
+      "2.2": [
+        { no:1, title:"ความรวดเร็วในการสรรหาทดแทน พขร. และพนักงานคัดแยก", desc:"ส่งตัวเข้าศูนย์ทันรอบวิ่ง", target:"≥ 90%", weight:35, criteria:{A:"ทัน 100%", B:"90-99%", C:"80-89%", D:"70-79%", F:"< 70%"}, defaultActual:"ทัน 95%", defaultGrade:"B" },
+        { no:2, title:"ความครบถ้วนของสัญญาเงินค้ำประกันและการตัดรอบหักเคลม", desc:"เอกสารยินยอมและลงลิงก์เคลม", target:"ครบ 100%", weight:35, criteria:{A:"ครบ 100% ตรงรอบ", B:"95-99%", C:"90-94%", D:"85-89%", F:"< 85%"}, defaultActual:"ครบ 100% ตรงรอบ", defaultGrade:"A" },
+        { no:3, title:"ความถูกต้องของการออกรหัสพนักงานและสรุปขาด-ลา-มาสาย", desc:"รหัส 6, 8, 9, 98 และ OT", target:"ถูกต้อง 100%", weight:30, criteria:{A:"ถูกต้อง 100%", B:"ผิดพลาด 1 จุด", C:"ผิดพลาด 2 จุด", D:"ผิดพลาด 3 จุด", F:"ผิดพลาด > 3 จุด"}, defaultActual:"ถูกต้อง 100%", defaultGrade:"A" }
+      ],
+      "2.3": [
+        { no:1, title:"ความพร้อมของวัสดุสิ้นเปลืองงานพัสดุด่วน (Zero Stock-out)", desc:"บาร์โค้ด/ฟิล์มยืด/ซีลล็อกตู้", target:"พร้อมใช้ 100%", weight:40, criteria:{A:"ทันเวลา 100%", B:"95-99%", C:"90-94%", D:"85-89%", F:"ขาดสต็อกกระทบงาน"}, defaultActual:"ทันเวลา 100%", defaultGrade:"A" },
+        { no:2, title:"ความถูกต้องของทะเบียนคุมอุปกรณ์สแกนเนอร์/เครื่องพิมพ์", desc:"ตรวจนับเทียบของจริงทุกศูนย์", target:"ตรงจริง 100%", weight:30, criteria:{A:"ตรงจริง 100%", B:"ต่าง 1 ชิ้น(ตามพบ)", C:"ต่าง 2 ชิ้น", D:"ต่าง 3 ชิ้น", F:"สูญหายไม่พบ"}, defaultActual:"ตรงจริง 100%", defaultGrade:"A" },
+        { no:3, title:"ความพึงพอใจของคลังและสาขาต่อความรวดเร็วในการเบิกจ่าย", desc:"ประเมินโดยหน่วยงานภายใน", target:"≥ 85%", weight:30, criteria:{A:"≥ 90%", B:"80-89%", C:"70-79%", D:"60-69%", F:"< 60%"}, defaultActual:"88%", defaultGrade:"B" }
+      ],
+      "3.1": [
+        { no:1, title:"ความตรงเวลาและถูกต้องในการปิดงบการเงินและยื่นภาษี", desc:"ปิดงบรายเดือนและยื่นสรรพากร", target:"ภายในวันที่ 7", weight:40, criteria:{A:"ภายในวันที่ 5", B:"ภายในวันที่ 7", C:"ภายในวันที่ 10", D:"ภายในวันที่ 12", F:"เกินวันที่ 12"}, defaultActual:"ภายในวันที่ 5", defaultGrade:"A" },
+        { no:2, title:"การควบคุมและกระทบยอดเงิน COD และเงินสดทุกสาขา", desc:"ป้องกันเงินสูญหายและโอนคืนตรงดิว", target:"ตรงกัน 100%", weight:30, criteria:{A:"ตรง 100% ทุกรอบ", B:"เคลียร์จบในวัน", C:"เคลียร์ใน 2 วัน", D:"เคลียร์ใน 3-5 วัน", F:"เงินหาย/โอนช้า"}, defaultActual:"ตรง 100% ทุกรอบ", defaultGrade:"A" },
+        { no:3, title:"การบริหารสภาพคล่องกระแสเงินสด (Cash Flow)", desc:"รองรับค่าเที่ยวรถและค่าน้ำมัน", target:"ปกติตามแผน", weight:30, criteria:{A:"สภาพคล่องดีเยี่ยม", B:"ปกติตามแผน", C:"ตึงตัวแต่แก้ทัน", D:"จ่ายล่าช้าบางส่วน", F:"ขาดสภาพคล่อง"}, defaultActual:"ปกติตามแผน", defaultGrade:"B" }
+      ],
+      "3.2": [
+        { no:1, title:"ความถูกต้องและตรงเวลาในการสรุปยอดพัสดุวางบิลลูกค้า", desc:"ยอดวางบิลเครดิต ~9.5M/ด.", target:"ตรงรอบ 100%", weight:40, criteria:{A:"ตรงรอบ 100%", B:"ล่าช้า ≤ 1 วัน", C:"ล่าช้า 2 วัน", D:"ล่าช้า 3 วัน", F:"ล่าช้า > 3 วัน"}, defaultActual:"ตรงรอบ 100%", defaultGrade:"A" },
+        { no:2, title:"การกระทบยอดเงินรับ Walk-in และเงิน COD รายวัน (T+1)", desc:"เทียบสลิปโอนกับสถานะ 18", target:"ครบใน T+1", weight:30, criteria:{A:"ครบ 100% ใน T+1", B:"จบใน T+2", C:"จบใน T+3", D:"จบใน T+5", F:"ค้างไม่กระทบยอด"}, defaultActual:"ครบ 100% ใน T+1", defaultGrade:"A" },
+        { no:3, title:"การควบคุมอัตราลูกหนี้ค้างชำระเกินกำหนด (Overdue AR)", desc:"ติดตามหนี้ตามเครดิตเทอม", target:"< 2%", weight:30, criteria:{A:"< 1.0%", B:"1.0-2.0%", C:"2.1-3.0%", D:"3.1-5.0%", F:"> 5.0%"}, defaultActual:"1.4%", defaultGrade:"B" }
+      ],
+      "3.3": [
+        { no:1, title:"ความแม่นยำในการตรวจเบิกค่าเที่ยวรถ ค่าน้ำมัน และยอดเคลม", desc:"ตรวจระยะทางและใบอนุมัติ", target:"ถูกต้อง 100%", weight:40, criteria:{A:"ถูกต้อง 100%", B:"แก้ทันก่อนโอน", C:"เรียกคืนครบในวัน", D:"เรียกคืนล่าช้า", F:"จ่ายผิดเสียหาย"}, defaultActual:"ถูกต้อง 100%", defaultGrade:"A" },
+        { no:2, title:"ความตรงเวลาในการโอนเงินคืน COD และจ่ายค่าเที่ยวรถร่วม", desc:"โอนตามรอบสัญญา", target:"ตรงเวลา 100%", weight:30, criteria:{A:"ตรงเวลา 100%", B:"ล่าช้า ≤ 1 วัน", C:"ล่าช้า 2 วัน", D:"ล่าช้า 3 วัน", F:"ล่าช้า > 3 วัน"}, defaultActual:"ตรงเวลา 100%", defaultGrade:"A" },
+        { no:3, title:"ความครบถ้วนของหนังสือรับรองหักภาษี ณ ที่จ่าย (1%)", desc:"บันทึกบัญชีเจ้าหนี้ครบถ้วน", target:"ครบ 100%", weight:30, criteria:{A:"ครบ 100% ตรงรอบ", B:"แก้ไข ≤ 2 วัน", C:"แก้ไข 3-5 วัน", D:"แก้ไข 6-10 วัน", F:"ยื่นไม่ทันกำหนด"}, defaultActual:"ครบ 100% ตรงรอบ", defaultGrade:"A" }
+      ],
+      "4.1": [
+        { no:1, title:"ความเสถียรของระบบ TMS/WMS และฐานข้อมูลพัสดุ (Uptime)", desc:"พร้อมใช้งานตลอด 24 ชม.", target:"≥ 99.5%", weight:40, criteria:{A:"≥ 99.5%", B:"99.0-99.4%", C:"98.5-98.9%", D:"98.0-98.4%", F:"< 98.0%"}, defaultActual:"99.8%", defaultGrade:"A" },
+        { no:2, title:"ความสำเร็จของโครงการพัฒนาระบบขนส่งและ API ลูกค้า", desc:"ส่งมอบตามแผนงาน", target:"ตรงแผน 100%", weight:30, criteria:{A:"ตรงแผน 100%", B:"ล่าช้า ≤ 5 วัน", C:"ล่าช้า 6-10 วัน", D:"ล่าช้า 11-20 วัน", F:"ล่าช้า > 20 วัน"}, defaultActual:"ตรงแผน 100%", defaultGrade:"A" },
+        { no:3, title:"ระยะเวลากู้คืนระบบเมื่อเกิดเหตุขัดข้องฉุกเฉิน (MTTR)", desc:"กู้คืนฐานข้อมูลและเครือข่ายหลัก", target:"≤ 1 ชม.", weight:30, criteria:{A:"≤ 1 ชม. 100%", B:"ภายใน 2 ชม.", C:"ภายใน 4 ชม.", D:"ภายใน 8 ชม.", F:"> 8 ชม."}, defaultActual:"≤ 1 ชม. 100%", defaultGrade:"A" }
+      ],
+      "4.2": [
+        { no:1, title:"ความเร็วในการแก้ปัญหาอุปกรณ์หน้าคลัง/สาขา (Helpdesk SLA)", desc:"ปิดเคสซ่อมเครื่องพิมพ์/เครือข่าย", target:"ใน 2 ชม. ≥ 90%", weight:40, criteria:{A:"≥ 95%", B:"90-94%", C:"85-89%", D:"80-84%", F:"< 80%"}, defaultActual:"94%", defaultGrade:"B" },
+        { no:2, title:"ความพร้อมใช้งานของเครื่องพิมพ์บาร์โค้ดและสแกนเนอร์ PDA", desc:"มีเครื่องสำรองพร้อมสลับทันที", target:"พร้อมใช้ 100%", weight:30, criteria:{A:"พร้อม 100%", B:"สลับใน 15 นาที", C:"ซ่อมใน 1 ชม.", D:"ซ่อมใน 1 วัน", F:"งานคลังสะดุด"}, defaultActual:"พร้อม 100%", defaultGrade:"A" },
+        { no:3, title:"ความถูกต้องในการตรวจสอบและปิดสถานะพัสดุ (รหัส 128)", desc:"ตรวจสอบหลักฐานก่อนปิดสถานะ", target:"ถูกต้อง 100%", weight:30, criteria:{A:"ถูกต้อง 100%", B:"แก้ทันในกะ", C:"แก้ล่าช้า 1 วัน", D:"แก้ล่าช้า 2 วัน", F:"ปิดผิดกระทบเคลม"}, defaultActual:"ถูกต้อง 100%", defaultGrade:"A" }
+      ],
+      "4.3": [
+        { no:1, title:"ความเสถียรและความแม่นยำของระบบ Tracking & E-POD", desc:"ซิงค์สถานะและรูปถ่ายเรียลไทม์", target:"เสถียร 100%", weight:40, criteria:{A:"ไม่เคยล่ม 100%", B:"ดีเลย์ ≤ 15 นาที", C:"ดีเลย์ 16-60 นาที", D:"ล่ม 1-3 ชม.", F:"ล่ม > 3 ชม."}, defaultActual:"ไม่เคยล่ม 100%", defaultGrade:"A" },
+        { no:2, title:"การส่งมอบฟีเจอร์ระบบขนส่งและ Dashboard ตามแผน", desc:"พัฒนาระบบตามกำหนดเวลา", target:"ตรงเวลา 100%", weight:30, criteria:{A:"ตรงเวลา 100%", B:"ล่าช้า ≤ 3 วัน", C:"ล่าช้า 4-7 วัน", D:"ล่าช้า 8-14 วัน", F:"ล่าช้า > 14 วัน"}, defaultActual:"ตรงเวลา 100%", defaultGrade:"A" },
+        { no:3, title:"การควบคุมอัตราข้อผิดพลาดบนระบบจริง (Production Bug)", desc:"ไม่กระทบเลขพัสดุและยอด COD", target:"0 บั๊กร้ายแรง", weight:30, criteria:{A:"0 บั๊กร้ายแรง", B:"แก้จบใน 1 ชม.", C:"แก้จบใน 24 ชม.", D:"แก้ใน 2-3 วัน", F:"ข้อมูลเสียหาย"}, defaultActual:"0 บั๊กร้ายแรง", defaultGrade:"A" }
+      ],
+      "5.1": [
+        { no:1, title:"การควบคุมอัตราพัสดุตกค้างในคลังคัดแยกหลัก (Hub Backlog)", desc:"เทียบจำนวนพัสดุรับเข้าทั้งหมด", target:"< 0.1%", weight:40, criteria:{A:"< 0.1%", B:"0.1-0.19%", C:"0.2-0.29%", D:"0.3-0.49%", F:"≥ 0.5%"}, defaultActual:"0.07%", defaultGrade:"A" },
+        { no:2, title:"อัตราพัสดุหลงศูนย์ (Missort) และชำรุด/สูญหายในคลัง", desc:"ความแม่นยำและปลอดภัยในการคัดแยก", target:"< 0.05%", weight:30, criteria:{A:"< 0.05%", B:"0.05-0.10%", C:"0.11-0.15%", D:"0.16-0.20%", F:"> 0.20%"}, defaultActual:"0.03%", defaultGrade:"A" },
+        { no:3, title:"ความตรงเวลาในการปล่อยรถขนย้าย 6 ล้อ (Linehaul Cut-off)", desc:"ออกเดินทางตรงตารางเวลา", target:"≥ 98%", weight:30, criteria:{A:"≥ 98%", B:"95-97%", C:"90-94%", D:"85-89%", F:"< 85%"}, defaultActual:"98.5%", defaultGrade:"A" }
+      ],
+      "5.2": [
+        { no:1, title:"ประสิทธิภาพการเคลียร์พัสดุผ่านคลังคัดแยกรายกะ", desc:"ไม่ค้างส่งต่อกะถัดไป", target:"เคลียร์จบ 100%", weight:40, criteria:{A:"จบ 100% ทุกกะ", B:"ค้าง ≤ 1%", C:"ค้าง 1.1-2.0%", D:"ค้าง 2.1-5.0%", F:"ค้าง > 5%"}, defaultActual:"จบ 100% ทุกกะ", defaultGrade:"A" },
+        { no:2, title:"สถิติอุบัติเหตุและความปลอดภัยหน้าท่าโหลดสินค้า", desc:"ควบคุมความปลอดภัยในคลัง", target:"0 ครั้ง", weight:30, criteria:{A:"0 ครั้ง", B:"เตือนจุดเสี่ยง 1", C:"บาดเจ็บเล็กน้อย", D:"หยุดงาน 1 วัน", F:"อุบัติเหตุร้ายแรง"}, defaultActual:"0 ครั้ง", defaultGrade:"A" },
+        { no:3, title:"ความเร็วในการระบายรถช่วงพัสดุเข้าหนาแน่น (Peak Hour)", desc:"จัดคิวและระบายพัสดุลงรถ", target:"≤ 45 นาที/คัน", weight:30, criteria:{A:"ตามเกณฑ์ 100%", B:"ช้า ≤ 30 นาที", C:"ช้า 31-60 นาที", D:"ช้า 1-2 ชม.", F:"รถติดกระทบรถออก"}, defaultActual:"ตามเกณฑ์ 100%", defaultGrade:"A" }
+      ],
+      "5.3": [
+        { no:1, title:"ความถูกต้องครบถ้วนในการตรวจรับพัสดุขาเข้าเทียบใบกำกับ", desc:"ตรวจนับจำนวนและสภาพกล่อง", target:"ตรง 100%", weight:40, criteria:{A:"ตรง 100%", B:"แก้จบในกะ", C:"แก้จบใน 24 ชม.", D:"ค้าง > 24 ชม.", F:"รับของสูญหาย"}, defaultActual:"ตรง 100%", defaultGrade:"A" },
+        { no:2, title:"ความเร็วในการยิงบาร์โค้ดรับเข้าระบบ (สถานะ 1)", desc:"ยิงรับเข้าทันทีหลังลงจากรถ", target:"≤ 30 นาที/คัน", weight:30, criteria:{A:"≤ 30 นาที 100%", B:"31-45 นาที", C:"46-60 นาที", D:"1-2 ชม.", F:"> 2 ชม."}, defaultActual:"≤ 30 นาที 100%", defaultGrade:"A" },
+        { no:3, title:"ความถูกต้องในการแยกพัสดุเข้าโซนพักตามภูมิภาค", desc:"ป้องกันการวางปะปนข้ามโซน", target:"ผิดโซน 0 ชิ้น", weight:30, criteria:{A:"ถูกต้อง 100%", B:"แก้ทันก่อนขึ้นรถ", C:"สลับ ≤ 3 ชิ้น", D:"สลับ 4-8 ชิ้น", F:"สลับ > 8 ชิ้น"}, defaultActual:"ถูกต้อง 100%", defaultGrade:"A" }
+      ],
+      "5.4": [
+        { no:1, title:"ความแม่นยำในการคัดแยกและโหลดขึ้นรถ (Zero Missort)", desc:"สถานะ 6 และ 7 ไม่หลงศูนย์", target:"หลงศูนย์ 0", weight:40, criteria:{A:"หลงศูนย์ = 0", B:"≤ 3 กล่อง/ด.", C:"4-6 กล่อง/ด.", D:"7-9 กล่อง/ด.", F:"> 9 กล่อง/ด."}, defaultActual:"หลงศูนย์ = 0", defaultGrade:"A" },
+        { no:2, title:"ความตรงเวลาในการปิดตู้รถ (สถานะ 8) และปล่อยรถออก", desc:"ล็อกซีลตู้และออกตามตาราง", target:"ตรงตาราง 100%", weight:30, criteria:{A:"ตรงเวลา 100%", B:"ช้า ≤ 10 นาที", C:"ช้า 11-20 นาที", D:"ช้า 21-30 นาที", F:"ช้า > 30 นาที"}, defaultActual:"ตรงเวลา 100%", defaultGrade:"A" },
+        { no:3, title:"คุณภาพการจัดเรียงพัสดุในตู้รถขนย้าย (ไม่บุบ/พัง)", desc:"จัดเรียงรับน้ำหนักถูกต้อง", target:"เสียหาย 0 เคส", weight:30, criteria:{A:"0 เคส", B:"กล่องบุบในปกติ 1", C:"เสียหาย 1 เคส", D:"เสียหาย 2-3 เคส", F:"เสียหาย > 3 เคส"}, defaultActual:"0 เคส", defaultGrade:"A" }
+      ],
+      "5.5": [
+        { no:1, title:"งานค้างในระบบแต่ละวันเทียบจำนวนสินค้าทั้งหมด (KPI CS)", desc:"ติดตามปิดงานค้างรายวัน", target:"< 0.1%", weight:40, criteria:{A:"< 0.1%", B:"< 0.2%", C:"< 0.3%", D:"< 0.4%", F:"≥ 0.5%"}, defaultActual:"0.08%", defaultGrade:"A" },
+        { no:2, title:"จำนวนลูกค้าร้องเรียนทุกช่องทาง (คำชมนำมาหักลบได้)", desc:"อ้างอิงเกณฑ์ TTMG KPI CS", target:"< 3 ครั้ง/ด.", weight:30, criteria:{A:"< 3 ครั้ง", B:"3-4 ครั้ง (< 5)", C:"5-6 ครั้ง (< 7)", D:"7-8 ครั้ง (< 9)", F:"≥ 9 ครั้ง"}, defaultActual:"1 ครั้ง", defaultGrade:"A" },
+        { no:3, title:"แบบประเมินจากลูกค้าและการสรุปเคสเคลม (สถานะ 77)", desc:"อ้างอิงเกณฑ์ TTMG KPI CS", target:"> 90%", weight:30, criteria:{A:"> 90%", B:"81-90%", C:"71-80%", D:"60-70%", F:"< 60%"}, defaultActual:"94%", defaultGrade:"A" }
+      ],
+      "5.6": [
+        { no:1, title:"ความแม่นยำในการยิงสแกนบาร์โค้ดคัดแยก (สถานะ 6, 7)", desc:"สแกนครบทุกชิ้นและถูกกอง", target:"ถูกต้อง 100%", weight:50, criteria:{A:"ครบ 100% ไม่ผิด", B:"แก้ทันในกะ", C:"ผิด ≤ 2 ชิ้น/ด.", D:"ผิด 3-4 ชิ้น/ด.", F:"ผิด > 4 ชิ้น/ด."}, defaultActual:"ครบ 100% ไม่ผิด", defaultGrade:"A" },
+        { no:2, title:"ความระมัดระวังในการจัดเรียงพัสดุ (ห้ามโยน/ไม่เสียหาย)", desc:"เรียงขึ้นพาเลทและตู้รถปลอดภัย", target:"เสียหาย 0 ชิ้น", weight:50, criteria:{A:"เสียหาย 0 ชิ้น", B:"แก้ไขทันทีที่เตือน", C:"ถูกเตือน 1 ครั้ง", D:"กล่องบุบ 1-2 ชิ้น", F:"โยนพัสดุเสียหาย"}, defaultActual:"เสียหาย 0 ชิ้น", defaultGrade:"A" }
+      ],
+      "5.7": [
+        { no:1, title:"% งานค้างในระบบคลังสินค้า (อ้างอิง KPI Adminคลัง)", desc:"เคลียร์สถานะค้างรายวัน", target:"≤ 0.1%", weight:50, criteria:{A:"≤ 0.1%", B:"0.2%", C:"0.3%", D:"0.4%", F:"≥ 0.5%"}, defaultActual:"0.1%", defaultGrade:"A" },
+        { no:2, title:"ความถูกต้องและตรงเวลาในการออกใบกำกับรถ (Manifest)", desc:"ทันรอบปล่อยรถขนย้าย", target:"ทันเวลา 100%", weight:50, criteria:{A:"ทันเวลา 100%", B:"ช้า ≤ 5 นาที", C:"ช้า 6-10 นาที", D:"ช้า 11-15 นาที", F:"ทำรถออกล่าช้า"}, defaultActual:"ทันเวลา 100%", defaultGrade:"A" }
+      ],
+      "5.8": [
+        { no:1, title:"งานค้างบนรถ (อ้างอิงชีต TTMG KPI พขร คลัง)", desc:"พัสดุตกค้างบนรถไม่ได้ลงคลัง", target:"< 3 ชิ้น", weight:40, criteria:{A:"< 3 ชิ้น", B:"3-4 ชิ้น (< 5)", C:"5-6 ชิ้น (< 7)", D:"7-8 ชิ้น (< 9)", F:"≥ 9 ชิ้น"}, defaultActual:"0 ชิ้น", defaultGrade:"A" },
+        { no:2, title:"การเกิดอุบัติเหตุ / ลูกค้าร้องเรียน / การแต่งกาย", desc:"อ้างอิงชีต TTMG KPI พขร คลัง", target:"< 1 ครั้ง (0)", weight:30, criteria:{A:"0 ครั้ง (< 1)", B:"1 ครั้ง (< 2)", C:"2 ครั้ง (< 3)", D:"3 ครั้ง (< 4)", F:"≥ 4 ครั้ง"}, defaultActual:"0 ครั้ง", defaultGrade:"A" },
+        { no:3, title:"แบบประเมินจากลูกค้าและความตรงเวลารอบวิ่ง", desc:"อ้างอิงชีต TTMG KPI พขร คลัง", target:"> 90%", weight:30, criteria:{A:"> 90%", B:"81-90%", C:"71-80%", D:"60-70%", F:"< 60%"}, defaultActual:"93%", defaultGrade:"A" }
+      ],
+      "6.1": [
+        { no:1, title:"อัตราความสำเร็จในการส่งมอบพัสดุด่วนทั่วประเทศ", desc:"จัดส่งสำเร็จ (สถานะ 18)", target:"≥ 98.0%", weight:40, criteria:{A:"≥ 98.0%", B:"96.0-97.9%", C:"94.0-95.9%", D:"90.0-93.9%", F:"< 90.0%"}, defaultActual:"98.3%", defaultGrade:"A" },
+        { no:2, title:"การควบคุมอัตราพัสดุค้างนำจ่ายเกินกำหนด SLA", desc:"บริหารเคสส่งซ้ำ (สถานะ 11)", target:"< 0.5%", weight:30, criteria:{A:"< 0.5%", B:"0.5-1.0%", C:"1.1-1.5%", D:"1.6-2.5%", F:"> 2.5%"}, defaultActual:"0.4%", defaultGrade:"A" },
+        { no:3, title:"การควบคุมต้นทุนค่าน้ำมันและค่าเที่ยวต่อชิ้นพัสดุ", desc:"บริหารเส้นทางวิ่งรถคุ้มค่า", target:"ตามงบประมาณ", weight:30, criteria:{A:"ประหยัด ≥ 5%", B:"ตามงบประมาณ", C:"เกินงบ ≤ 2%", D:"เกินงบ 2.1-5%", F:"เกินงบ > 5%"}, defaultActual:"ตามงบประมาณ", defaultGrade:"B" }
+      ],
+      "6.2": [
+        { no:1, title:"อัตราความสำเร็จในการนำจ่ายของศูนย์สาขาในเขต", desc:"ส่งสำเร็จตาม SLA ประจำเขต", target:"≥ 98.0%", weight:40, criteria:{A:"≥ 98.0%", B:"95.0-97.9%", C:"92.0-94.9%", D:"88.0-91.9%", F:"< 88.0%"}, defaultActual:"98.4%", defaultGrade:"A" },
+        { no:2, title:"การเคลียร์ยอดเงิน COD ครบถ้วนและลดข้อร้องเรียนในเขต", desc:"โอนเงิน COD ครบทุกศูนย์", target:"COD ครบ/ร้องเรียน 0", weight:30, criteria:{A:"ครบ/ร้องเรียน 0", B:"ร้องเรียน 1-2", C:"ร้องเรียน 3-4", D:"ร้องเรียน 5-6", F:"ร้องเรียน > 6"}, defaultActual:"ครบ/ร้องเรียน 0", defaultGrade:"A" },
+        { no:3, title:"การบริหารอัตรากำลัง พขร. เปิดสายวิ่งครบทุกเส้นทาง", desc:"จัดคนวิ่งทดแทนไม่ให้ของค้าง", target:"ครบ 100% ทุกวัน", weight:30, criteria:{A:"วิ่งครบไร้ค้าง", B:"สลับคนทันในวัน", C:"ออกสายแต่ส่งจบ", D:"ของค้างข้ามวัน", F:"สายวิ่งหยุดชะงัก"}, defaultActual:"สลับคนทันในวัน", defaultGrade:"B" }
+      ],
+      "6.3": [
+        { no:1, title:"ความถูกต้องและทันเวลาในการสแกนสถานะ (4, 9, 18)", desc:"รับเข้าศูนย์ จ่ายงาน และปิดงาน", target:"ครบ 100% ในวัน", weight:40, criteria:{A:"ครบ 100% ทันเวลา", B:"ค้าง ≤ 3 ชิ้น", C:"ค้าง 4-10 ชิ้น", D:"ค้าง 11-20 ชิ้น", F:"ค้าง > 20 ชิ้น"}, defaultActual:"ครบ 100% ทันเวลา", defaultGrade:"A" },
+        { no:2, title:"ความถูกต้องในการรับเคลียร์เงิน COD และโอนเข้าบริษัท", desc:"ตรวจเงินเทียบยอดสถานะ 18", target:"ตรง 100% ทุกวัน", weight:30, criteria:{A:"ตรง 100% ทุกวัน", B:"ส่งสลิปช้า ≤ 1 ชม.", C:"โอนช้า T+1 (1 ครั้ง)", D:"ยอดต่างต้องตาม", F:"เงิน COD ขาดหาย"}, defaultActual:"ตรง 100% ทุกวัน", defaultGrade:"A" },
+        { no:3, title:"การจัดการพัสดุรอส่งใหม่ (สถานะ 11) และตีกลับ (10/14)", desc:"เคลียร์พัสดุกลับเข้าศูนย์ทุกเย็น", target:"ครบ 100% ทุกเย็น", weight:30, criteria:{A:"ครบ 100% ทุกเย็น", B:"ล่าช้า ≤ 1 วัน", C:"ล่าช้า 2 วัน", D:"ล่าช้า 3 วัน", F:"ปล่อยกองค้างศูนย์"}, defaultActual:"ครบ 100% ทุกเย็น", defaultGrade:"A" }
+      ],
+      "6.4": [
+        { no:1, title:"อัตราความสำเร็จในการจัดส่งรายวัน (และงานค้างบนรถ)", desc:"ส่งถึงมือผู้รับสำเร็จ (สถานะ 18)", target:"≥ 98% (ค้าง < 3)", weight:40, criteria:{A:"≥ 98% (ค้าง < 3)", B:"95-97% (ค้าง 3-4)", C:"90-94% (ค้าง 5-6)", D:"85-89% (ค้าง 7-8)", F:"< 85% (ค้าง ≥ 9)"}, defaultActual:"98.5% (ค้าง 0)", defaultGrade:"A" },
+        { no:2, title:"ความครบถ้วนของหลักฐานจัดส่ง (POD) และการส่งเงิน COD", desc:"ถ่ายรูป/ลายเซ็นและส่งเงินทุกเย็น", target:"ครบ 100%", weight:30, criteria:{A:"ครบและตรงเวลา 100%", B:"แก้รูปไม่ชัดในวัน", C:"ลืม POD 3-5 ชิ้น", D:"ส่ง COD ช้า 1 ครั้ง", F:"Fake POD/ค้าง COD"}, defaultActual:"ครบตรงเวลา 100%", defaultGrade:"A" },
+        { no:3, title:"สถิติอุบัติเหตุ / ข้อร้องเรียนลูกค้า / การแต่งกายสุภาพ", desc:"มาตรฐาน พขร. ขนส่งด่วน", target:"0 ครั้ง (> 90%)", weight:30, criteria:{A:"0 ครั้ง (> 90%)", B:"เตือนแต่งกาย 1", C:"ร้องเรียน 1 ครั้ง", D:"ร้องเรียน 2 ครั้ง", F:"ร้องเรียน ≥ 3/ชนหนัก"}, defaultActual:"0 ครั้ง (95%)", defaultGrade:"A" }
+      ],
+      "6.5": [
+        { no:1, title:"อัตราการจัดส่งด่วนพิเศษตรงตามกรอบเวลา (Same-Day SLA)", desc:"รับและส่งถึงมือภายในเวลาเร่งด่วน", target:"ตรงเวลา 100%", weight:50, criteria:{A:"ตรงเวลา 100%", B:"ช้า ≤ 15 นาที 1 งาน", C:"ช้า 2 งาน/ด.", D:"ช้า 3 งาน/ด.", F:"ช้า > 3 งาน/ด."}, defaultActual:"ตรงเวลา 100%", defaultGrade:"A" },
+        { no:2, title:"ความพึงพอใจลูกค้า ความสมบูรณ์พัสดุ และแนบ POD ทันที", desc:"บริการส่งด่วนพิเศษ กทม.-ปริมณฑล", target:"≥ 95% / ร้องเรียน 0", weight:50, criteria:{A:"ไร้ร้องเรียน POD ครบ", B:"แจ้งล่วงหน้าเมื่อฝนตก", C:"อัปเดตช้า 1 ครั้ง", D:"ร้องเรียนมารยาท 1", F:"ของพัง/ร้องเรียนหนัก"}, defaultActual:"ไร้ร้องเรียน POD ครบ", defaultGrade:"A" }
+      ]
+    };
+
+    // Corrective Action Requests (CAR)
+    const DIVISION_CAR_TEMPLATES = {
+      "1": [
+        { title:"ข้อร้องเรียนรุนแรงจากลูกค้ารายใหญ่ (Key Account) จนกระทบสัญญาบริการขนส่ง", rate:-10, count:0 },
+        { title:"ความล่าช้าในการอนุมัติแผนรองรับพัสดุช่วงแคมเปญใหญ่จนเกิดพัสดุตกค้างวิกฤต", rate:-10, count:0 }
+      ],
+      "2": [
+        { title:"คำนวณเงินเดือน / ค่าเที่ยววิ่งรถ / เงินหักเคลมพัสดุผิดพลาด", rate:-5, count:0 },
+        { title:"ปล่อยพนักงานขับรถเริ่มวิ่งงานโดยยังไม่มีสัญญาค้ำประกันสินค้าเสียหาย/COD", rate:-5, count:0 },
+        { title:"ปล่อยให้สติ๊กเกอร์บาร์โค้ดหรือซีลล็อกตู้รถขาดสต็อกจนคลังคัดแยกหยุดชะงัก", rate:-10, count:0 }
+      ],
+      "3": [
+        { title:"โอนเงินคืนยอดเก็บเงินปลายทาง (COD) ให้ลูกค้าผิดบัญชีหรือล่าช้าเกินสัญญา", rate:-10, count:0 },
+        { title:"วางบิลค่าขนส่งผิดพลาด ตกหล่น หรือยื่นภาษีล่าช้าจนเสียเบี้ยปรับ", rate:-10, count:0 }
+      ],
+      "4": [
+        { title:"ระบบฐานข้อมูล TMS หรือระบบสแกนบาร์โค้ดล่มสะสมเกิน 2 ชม. ช่วงปล่อยรถ", rate:-10, count:0 },
+        { title:"ปิดสถานะพัสดุพิเศษ (รหัส 128) ผิดพลาดโดยไม่มีหลักฐานอ้างอิง", rate:-5, count:0 }
+      ],
+      "5": [
+        { title:"พัสดุสูญหายหรือแตกหักเสียหายรุนแรงภายในคลังจากการโยนพัสดุ/ประมาท", rate:-10, count:0 },
+        { title:"คัดแยกพัสดุหลงศูนย์ล็อตใหญ่ หรือปล่อยรถ 6 ล้อไม่ล็อกซีลตู้บรรทุก", rate:-5, count:0 },
+        { title:"ข้อร้องเรียนจากลูกค้าผ่าน Facebook / E-Mail / จดหมาย (ตามเกณฑ์ TTMG)", rate:-5, count:0 }
+      ],
+      "6": [
+        { title:"เกิดอุบัติเหตุทางรถยนต์ขณะขนส่ง หรือทำพัสดุสูญหายบนรถกระจายสินค้า", rate:-10, count:0 },
+        { title:"ปิดสถานะจัดส่งสำเร็จเท็จ (Fake POD) หรือนำส่งเงิน COD ล่าช้าข้ามวัน", rate:-10, count:0 },
+        { title:"ข้อร้องเรียนเรื่องมารยาท พฤติกรรมการขับขี่ หรือไม่โทรแจ้งผู้รับก่อนส่งพัสดุ", rate:-5, count:0 }
+      ]
+    };
+
+    const MASTER_POSITIONS = [
+      { code:"1", name:"กรรมการผู้จัดการ", deptCode:"1", division:"บริหาร", sheet:"JD-MD" },
+      { code:"2", name:"ที่ปรึกษา", deptCode:"-", division:"บริหาร", sheet:"JD-ที่ปรึกษา." },
+      { code:"3", name:"ผู้ช่วยผู้จัดการใหญ่", deptCode:"-", division:"บริหาร", sheet:"JD-AMD" },
+      { code:"4", name:"ผู้จัดการฝ่ายคลังสินค้า", deptCode:"-", division:"คลังสินค้า", sheet:"JD ฝ่ายคลังสินค้า" },
+      { code:"5", name:"ผู้จัดการฝ่ายIT", deptCode:"-", division:"IT", sheet:"JD-IT-MGR" },
+      { code:"6", name:"ผู้จัดการฝ่ายบัญชีและการเงิน", deptCode:"-", division:"บัญชีและการเงิน", sheet:"JD-ACC-MGR" },
+      { code:"7", name:"ผู้จัดการฝ่ายกระจายสินค้า", deptCode:"-", division:"กระจายสินค้า", sheet:"JD-DC-MGR" },
+      { code:"8", name:"ผู้จัดการฝ่ายทรัพยากรบุคคล และจัดซื้อ", deptCode:"-", division:"ทรัพยากรบุคคล/จัดซื้อ/ทรัพย์สิน", sheet:"ผจก-hr/จัดซื้อ, JD-WH-HR-MGR" },
+      { code:"9", name:"พนักงานทรัพยากรบุคคล", deptCode:"8", division:"ทรัพยากรบุคคล/จัดซื้อ/ทรัพย์สิน", sheet:"JD-HR." },
+      { code:"10", name:"พนักงานจัดซื้อและทรัพย์สิน", deptCode:"3", division:"ทรัพยากรบุคคล/จัดซื้อ/ทรัพย์สิน", sheet:"JD-จัดซื้อและทรัพย์สิน." },
+      { code:"11", name:"ผู้จัดการแผนกการเงินรับ", deptCode:"2", division:"บัญชีและการเงิน", sheet:"JD-ผู้จัดการแผนกการเงินรับ." },
+      { code:"12", name:"ผู้จัดการแผนกการเงินจ่าย", deptCode:"2", division:"บัญชีและการเงิน", sheet:"JD-ผู้จัดการแผนกการเงินจ่าย." },
+      { code:"13", name:"พนักงานบัญชีการเงินรับ", deptCode:"2", division:"บัญชีและการเงิน", sheet:"JD-พนักงานบัญชีการเงินรับ." },
+      { code:"14", name:"พนักงานบัญชีการเงินจ่าย", deptCode:"2", division:"บัญชีและการเงิน", sheet:"JD-พนักงานบัญชีการเงินจ่าย." },
+      { code:"15", name:"IT SUPPORT", deptCode:"10", division:"IT", sheet:"JD-IT SUPPORT." },
+      { code:"16", name:"ผู้จัดการแผนกรับสินค้าเข้า", deptCode:"9", division:"คลังสินค้า(สนญ.)", sheet:"JD-ผู้จัดการแผนกรับสินค้าเข้า. " },
+      { code:"17", name:"พนักงานบริการลูกค้า", deptCode:"9", division:"คลังสินค้า(สนญ.)", sheet:"JD-พนักงานบริการลูกค้า." },
+      { code:"18", name:"พนักงานเช็คเกอร์", deptCode:"4", division:"คลังสินค้า / รถขนย้าย", sheet:"JD-พนักงานเช็คเกอร์." },
+      { code:"19", name: "พนักงานจัดเรียงสินค้า", deptCode:"4", division:"คลังสินค้า", sheet:"JD-พนักงานจัดเรียงสินค้า." },
+      { code:"20", name:"หัวหน้าแผนกจัดสินค้าออก", deptCode:"4", division:"คลังสินค้า", sheet:"JD-หัวหน้าแผนกจัดสินค้าออก. " },
+      { code:"21", name:"พนักงานรับรถขนย้าย", deptCode:"9", division:"คลังสินค้า(สนญ.)", sheet:"JD-พนักงานรับรถขนย้าย. " },
+      { code:"22", name:"หัวหน้าคลังสินค้าออก", deptCode:"4", division:"คลังสินค้า", sheet:"JD-หัวหน้าคลังสินค้าออก. " },
+      { code:"23", name:"หัวหน้าคลังสินค้าเข้า", deptCode:"9", division:"คลังสินค้า(สนญ.)", sheet:"JD-หัวหน้าคลังสินค้าเข้า." },
+      { code:"24", name:"พนักงานคลังสินค้า", deptCode:"9", division:"คลังสินค้า(สนญ.)", sheet:"JD-พนักงานคลังสินค้า." },
+      { code:"25", name:"พนักงานขับรถขนย้าย(6ล้อ)", deptCode:"4", division:"คลังสินค้า / รถขนย้าย", sheet:"JD-พนักงานขับรถขนย้าย(6ล้อ)." },
+      { code:"26", name:"พนักงานขับรถรับสินค้า", deptCode:"9", division:"คลังสินค้า(สนญ.)", sheet:"JD-พนักงานขับรถรับสินค้า." },
+      { code:"27", name:"พนักงานแอดมิน", deptCode:"5-7,9", division:"กระจายสินค้า / คลังสินค้า", sheet:"JD-พนักงานแอดมิน." },
+      { code:"28", name:"ผู้จัดการเขตภาคใต้/ตะวันออก", deptCode:"7", division:"กระจายสินค้าภาคใต้/ตะวันออก", sheet:"JD-ผู้จัดการเขตภาคใต้/ตะวันออก." },
+      { code:"29", name:"ผู้จัดการเขตภาคตะวันออกเฉียงเหนือ", deptCode:"6", division:"กระจายสินค้าภาคตะวันออกเฉียงเหนือ", sheet:"JD-ผู้จัดการเขตภาคตะวันออกเฉียงเหนือ." },
+      { code:"30", name:"ผู้จัดการเขตภาคเหนือ", deptCode:"5", division:"กระจายสินค้าภาคเหนือ", sheet:"JD-ผู้จัดการเขตภาคเหนือ." },
+      { code:"31", name:"ผู้จัดการแผนกรถขนย้าย", deptCode:"4", division:"คลังสินค้า / รถขนย้าย", sheet:"JD-ผู้จัดการแผนกรถขนย้าย." },
+      { code:"32", name:"หัวหน้าส่วนคลังสินค้า", deptCode:"9", division:"คลังสินค้า(สนญ.)", sheet:"JD-หัวหน้าส่วนคลังสินค้า." },
+      { code:"33", name:"ผู้จัดการคลังสินค้า", deptCode:"9", division:"คลังสินค้า(สนญ.)", sheet:"JD-ผู้จัดการคลังสินค้า." },
+      { code:"34", name:"แม่บ้าน", deptCode:"9", division:"คลังสินค้า(สนญ.)", sheet:"JD-แม่บ้าน." },
+      { code:"35", name:"Data admin", deptCode:"14", division:"IT / ข้อมูลระบบ", sheet:"JD-Data admin" },
+      { code:"36", name:"ADMIN IT", deptCode:"14", division:"IT", sheet:"JD-ADMIN IT." },
+      { code:"37", name:"ผู้จัดการเขตคลังสินค้า(กระจาย)", deptCode:"13", division:"กระจายสินค้า", sheet:"JD-ผู้จัดการเขตคลังสินค้า(กระจาย)." },
+      { code:"38", name:"หัวหน้าส่วนรับสินค้าเข้าและบริการลูกค้า", deptCode:"13", division:"คลังสินค้า / บริการลูกค้า", sheet:"JD-หัวหน้าส่วนรับสินค้าเข้าและบริการลูกค้า." },
+      { code:"39", name:"พนักงานขับรถกระจาย(4ล้อ)", deptCode:"9-11,13", division:"กระจายสินค้า", sheet:"JD-พนักงานขับรถกระจาย(4ล้อ)." },
+      { code:"40", name:"พนักงานขับรถกระจาย(2ล้อ)", deptCode:"9-11,13", division:"กระจายสินค้า", sheet:"JD-พนักงานขับรถกระจาย(2ล้อ)." },
+      { code:"41", name:"พนักงานขับรถกระจาย(fast)", deptCode:"13", division:"กระจายสินค้า (Fast)", sheet:"JD-พนักงานขับรถกระจาย(fast)." },
+      { code:"42", name:"ธุรการบัญชีการเงิน", deptCode:"-", division:"บัญชีและการเงิน", sheet:"JD-ธุรการบัญชีการเงิน" }
+    ];
+
+    const GRADE_MULTIPLIER = { A:1.0, B:0.8, C:0.6, D:0.5, F:0.0 };
+    let currentDept = "ALL", currentSearch = "", selectedPos = "2.2";
+    let lastCalculatedResult = null;
+
+    // =========================================================================
+    // 4. RENDERING & CALCULATION LOGIC
+    // =========================================================================
+    function renderJDCards() {
+      const q = currentSearch.trim().toLowerCase();
+      const list = ALL_JDS.filter(x =>
+        (currentDept === "ALL" || x.division === currentDept) &&
+        (!q || x.titleTh.toLowerCase().includes(q) || x.titleEn.toLowerCase().includes(q) ||
+         x.objective.toLowerCase().includes(q) || x.responsibilities.some(r => r.toLowerCase().includes(q)))
+      );
+
+      const el = document.getElementById("jdCardsContainer");
+      el.innerHTML = list.map(item => `
+        <article class="jd-card" data-id="${item.id}">
+          <div>
+            <span class="dept-badge ${item.badgeClass}">${item.division}</span>
+            <h3 class="jd-role-title">${item.id} ${item.titleTh}</h3>
+            <div class="jd-role-en">${item.titleEn}</div>
+            <div class="jd-meta"><strong>แผนก:</strong> ${item.dept} | <strong>ขึ้นตรงต่อ:</strong> ${item.reportTo}</div>
+            <ul class="jd-list">${item.responsibilities.slice(0,3).map(r => `<li>${r}</li>`).join("")}</ul>
+          </div>
+          <div class="jd-card-footer">
+            <strong style="color:var(--brand);">🎯 KPI หลัก ${item.kpis.length} ข้อ</strong>
+            <span class="btn btn-secondary btn-sm">ดูรายละเอียด & ประเมิน →</span>
+          </div>
+        </article>
+      `).join("");
+
+      el.querySelectorAll(".jd-card").forEach(c => c.addEventListener("click", () => openModal(c.dataset.id)));
+    }
+
+    function openModal(id) {
+      const item = ALL_JDS.find(x => x.id === id);
+      if (!item) return;
+      const modal = document.getElementById("jdModal");
+      const badge = document.getElementById("modalDeptBadge");
+      badge.className = `dept-badge ${item.badgeClass}`;
+      badge.textContent = item.division;
+      document.getElementById("modalRoleTitle").textContent = `${item.id} ${item.titleTh}`;
+      document.getElementById("modalRoleEn").textContent = item.titleEn;
+      document.getElementById("modalBodyContent").innerHTML = `
+        <p><strong>วัตถุประสงค์งาน:</strong> ${item.objective}</p>
+        <h4>หน้าที่ความรับผิดชอบหลัก (Key Responsibilities)</h4>
+        <ul>${item.responsibilities.map(r => `<li>${r}</li>`).join("")}</ul>
+        <h4>ตัวชี้วัดผลงานหลัก (KPI)</h4>
+        <ul>${item.kpis.map(k => `<li><strong>${k}</strong></li>`).join("")}</ul>
+        <p><strong>คุณสมบัติประจำตำแหน่ง:</strong> ${item.specs}</p>
+        <div style="text-align:right; margin-top:16px;">
+          <button class="btn btn-success" id="goKpiBtn">ไปที่ตารางประเมิน KPI ตำแหน่งนี้ →</button>
+        </div>
+      `;
+      modal.classList.add("open");
+
+      document.getElementById("goKpiBtn").onclick = () => {
+        modal.classList.remove("open");
+        selectedPos = id;
+        document.getElementById("kpiPositionSelect").value = id;
+        loadKpiTable();
+        document.querySelector('[data-tab="view-kpi-form"]').click();
+      };
+    }
+
+    function loadKpiTable() {
+      const jd = ALL_JDS.find(x => x.id === selectedPos);
+      const kpis = POSITION_KPIS[selectedPos] || [];
+      document.getElementById("kpiDeptLabel").innerHTML = `<strong>${jd.titleTh}</strong><div style="font-size:12px;color:var(--muted);">${jd.division}</div>`;
+      document.getElementById("signoffEmpName").textContent = `ตำแหน่ง: ${jd.titleTh}`;
+      document.getElementById("signoffMgrName").textContent = `ตำแหน่ง: ${jd.reportTo}`;
+
+      const tbody = document.getElementById("kpiTableBody");
+      tbody.innerHTML = kpis.map((k, i) => `
+        <tr>
+          <td class="center"><strong>${k.no}</strong></td>
+          <td><strong>${k.title}</strong><div style="font-size:12px; color:var(--muted);">${k.desc}</div></td>
+          <td><strong>${k.target}</strong></td>
+          <td class="num"><strong>${k.weight}</strong></td>
+          <td>${k.criteria.A}</td>
+          <td>${k.criteria.B}</td>
+          <td>${k.criteria.C}</td>
+          <td>${k.criteria.D}</td>
+          <td>${k.criteria.F}</td>
+          <td><input type="text" class="kpi-input actual-input" value="${k.defaultActual}" style="width:115px;" aria-label="ผลจริง"></td>
+          <td class="center">
+            <select class="kpi-select grade-sel" data-idx="${i}" aria-label="ประเมินเกรด">
+              <option value="A" ${k.defaultGrade==="A"?"selected":""}>A (100%)</option>
+              <option value="B" ${k.defaultGrade==="B"?"selected":""}>B (80%)</option>
+              <option value="C" ${k.defaultGrade==="C"?"selected":""}>C (60%)</option>
+              <option value="D" ${k.defaultGrade==="D"?"selected":""}>D (50%)</option>
+              <option value="F" ${k.defaultGrade==="F"?"selected":""}>F (0%)</option>
+            </select>
+          </td>
+          <td class="num"><strong class="row-score">0.00</strong></td>
+        </tr>
+      `).join("");
+
+      const divKey = selectedPos.split(".")[0];
+      const cars = DIVISION_CAR_TEMPLATES[divKey] || [];
+
+      const carBody = document.getElementById("carTableBody");
+      carBody.innerHTML = cars.map((c, i) => `
+        <tr>
+          <td><strong>${c.title}</strong></td>
+          <td class="center"><span class="grade-pill grade-F">${c.rate}% / ครั้ง</span></td>
+          <td class="center"><input type="number" min="0" max="20" value="0" class="kpi-input car-inp center" data-rate="${c.rate}" style="width:75px;" aria-label="${c.title}"></td>
+          <td class="num"><strong class="car-deduct" style="color:var(--danger);">0%</strong></td>
+        </tr>
+      `).join("");
+
+      tbody.querySelectorAll(".grade-sel").forEach(s => s.addEventListener("change", calcTotals));
+      tbody.querySelectorAll(".actual-input").forEach(s => s.addEventListener("input", calcTotals));
+      carBody.querySelectorAll(".car-inp").forEach(inp => inp.addEventListener("input", calcTotals));
+      calcTotals();
+    }
+
+    function calcTotals() {
+      const jd = ALL_JDS.find(x => x.id === selectedPos);
+      const kpis = POSITION_KPIS[selectedPos] || [];
+      let raw = 0;
+      const details = [];
+
+      document.querySelectorAll("#kpiTableBody tr").forEach((tr, i) => {
+        if (!kpis[i]) return;
+        const w = kpis[i].weight;
+        const g = tr.querySelector(".grade-sel").value;
+        const actual = tr.querySelector(".actual-input").value;
+        const sc = w * GRADE_MULTIPLIER[g];
+        raw += sc;
+        tr.querySelector(".row-score").textContent = sc.toFixed(2);
+
+        details.push({
+          no: kpis[i].no,
+          title: kpis[i].title,
+          target: kpis[i].target,
+          weight: w,
+          actual: actual,
+          grade: g,
+          score: sc
+        });
+      });
+
+      let carSum = 0;
+      const carDetails = [];
+      document.querySelectorAll("#carTableBody tr").forEach(tr => {
+        const inp = tr.querySelector(".car-inp");
+        const rate = parseFloat(inp.dataset.rate);
+        const cnt = Math.max(0, parseInt(inp.value || "0", 10));
+        const d = rate * cnt;
+        carSum += d;
+        tr.querySelector(".car-deduct").textContent = `${d}%`;
+        if (cnt > 0) {
+          carDetails.push({ title: tr.cells[0].textContent.trim(), count: cnt, deduct: d });
+        }
+      });
+
+      const net = Math.max(0, raw + carSum);
+      const g = net >= 80 ? "A" : net >= 70 ? "B" : net >= 60 ? "C" : net >= 50 ? "D" : "F";
+      const meaning = g==="A"?"ดีเยี่ยม เกินเป้าหมาย (≥ 80%)":g==="B"?"ดี ตามเป้าหมาย (70–79%)":g==="C"?"พอใช้ มาตรฐาน (60–69%)":g==="D"?"ต้องปรับปรุง (50–59%)":"ไม่ผ่านเกณฑ์ (< 50%)";
+
+      document.getElementById("kpiRawTotal").textContent = raw.toFixed(2);
+      document.getElementById("kpiCarDeduct").textContent = `${carSum}%`;
+      document.getElementById("kpiNetSummary").textContent = `${net.toFixed(2)}% — เกรด ${g}`;
+      document.getElementById("kpiGradeMeaning").textContent = meaning;
+      document.getElementById("tfootGradeCell").innerHTML = `<span class="grade-pill grade-${g}">${g}</span>`;
+      document.getElementById("tfootScoreCell").textContent = net.toFixed(2);
+
+      lastCalculatedResult = {
+        positionId: selectedPos,
+        positionTitle: jd.titleTh,
+        division: jd.division,
+        rawScore: raw,
+        carDeduct: carSum,
+        netScore: net,
+        grade: g,
+        details: details,
+        carDetails: carDetails
+      };
+    }
+
+    // =========================================================================
+    // 5. SUPABASE CLOUD DATABASE OPERATIONS
+    // =========================================================================
+    async function saveEvaluationToSupabase() {
+      const user = JSON.parse(localStorage.getItem("ttmg_auth_user") || "{}");
+      if (!lastCalculatedResult) {
+        showToast("กรุณาคำนวณผลประเมินก่อนบันทึก");
+        return;
+      }
+
+      const savePayload = {
+        evaluator_email: user.email || "guest@ttmg.co.th",
+        evaluator_name: user.name || "ผู้ประเมิน",
+        position_id: lastCalculatedResult.positionId,
+        position_title: lastCalculatedResult.positionTitle,
+        division: lastCalculatedResult.division,
+        raw_score: lastCalculatedResult.rawScore,
+        car_deduct: lastCalculatedResult.carDeduct,
+        net_score: lastCalculatedResult.netScore,
+        grade: lastCalculatedResult.grade,
+        evaluation_details: lastCalculatedResult.details,
+        created_at: new Date().toISOString()
+      };
+
+      if (supabaseClient) {
+        const btn = document.getElementById("btnSaveToSupabase");
+        btn.textContent = "กำลังบันทึก...";
+        btn.disabled = true;
+
+        try {
+          const { error } = await supabaseClient
+            .from('kpi_evaluations')
+            .insert([savePayload]);
+
+          if (error) throw error;
+          showToast("✅ บันทึกผลการประเมินลง Supabase เรียบร้อยแล้ว!");
+          fetchEvaluationHistory();
+        } catch(err) {
+          console.error("Supabase Save Error:", err);
+          saveToLocalStorage(savePayload);
+          showToast("⚠️ บันทึกลง LocalStorage แทน (กรุณาตั้งค่าตาราง kpi_evaluations)");
+        } finally {
+          btn.textContent = "💾 บันทึกผลลง Supabase";
+          btn.disabled = false;
+        }
+      } else {
+        saveToLocalStorage(savePayload);
+        showToast("💾 บันทึกข้อมูลเรียบร้อยแล้ว (โหมด Local Storage)");
+      }
+    }
+
+    function saveToLocalStorage(record) {
+      const localHistory = JSON.parse(localStorage.getItem("ttmg_kpi_history") || "[]");
+      localHistory.unshift(record);
+      localStorage.setItem("ttmg_kpi_history", JSON.stringify(localHistory));
+      fetchEvaluationHistory();
+    }
+
+    async function fetchEvaluationHistory() {
+      const tbody = document.getElementById("historyTableBody");
+      const badge = document.getElementById("historyCountBadge");
+      let historyRecords = [];
+
+      if (supabaseClient) {
+        try {
+          const { data, error } = await supabaseClient
+            .from('kpi_evaluations')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(50);
+
+          if (!error && data) {
+            historyRecords = data;
+          }
+        } catch(err) {
+          console.warn("Supabase History Fetch Failed, use LocalStorage:", err);
+        }
+      }
+
+      if (historyRecords.length === 0) {
+        historyRecords = JSON.parse(localStorage.getItem("ttmg_kpi_history") || "[]");
+      }
+
+      badge.textContent = `${historyRecords.length} รายการ`;
+
+      if (historyRecords.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="center" style="padding: 24px; color: var(--muted);">ยังไม่มีประวัติการประเมินผล</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = historyRecords.map(r => {
+        const dateStr = new Date(r.created_at).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" });
+        return `
+          <tr>
+            <td class="center" style="font-size:12.5px;">${dateStr}</td>
+            <td><strong>${r.evaluator_name || r.evaluator_email}</strong></td>
+            <td><strong>${r.position_title}</strong></td>
+            <td><span style="font-size:12px; color:var(--muted);">${r.division}</span></td>
+            <td class="num">${Number(r.raw_score).toFixed(2)}</td>
+            <td class="num" style="color:var(--danger);">${r.car_deduct}%</td>
+            <td class="num"><strong>${Number(r.net_score).toFixed(2)}%</strong></td>
+            <td class="center"><span class="grade-pill grade-${r.grade}">${r.grade}</span></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    // Modal สำหรับตั้งค่า Supabase URL และ Key
+    function promptSupabaseConfig() {
+      const currentUrl = localStorage.getItem("ttmg_supabase_url") || "";
+      const currentKey = localStorage.getItem("ttmg_supabase_key") || "";
+      const newUrl = prompt("กรุณาระบุ Supabase Project URL:", currentUrl);
+      if (newUrl !== null) {
+        const newKey = prompt("กรุณาระบุ Supabase Anon API Key:", currentKey);
+        if (newKey !== null) {
+          localStorage.setItem("ttmg_supabase_url", newUrl.trim());
+          localStorage.setItem("ttmg_supabase_key", newKey.trim());
+          alert("บันทึกการตั้งค่า Supabase เรียบร้อยแล้ว ระบบจะทำการรีโหลดหน้าเว็บ");
+          location.reload();
+        }
+      }
+    }
+
+    // =========================================================================
+    // 6. INITIALIZATION
+    // =========================================================================
+    document.addEventListener("DOMContentLoaded", () => {
+      checkAuthStatus();
+
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.onclick = () => {
+          document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+          document.querySelectorAll(".view-section").forEach(s => s.classList.remove("active"));
+          btn.classList.add("active");
+          document.getElementById(btn.dataset.tab).classList.add("active");
+        };
+      });
+
+      document.getElementById("jdSearchInput").oninput = e => { currentSearch = e.target.value; renderJDCards(); };
+      document.querySelectorAll("#jdDeptFilters .chip").forEach(c => {
+        c.onclick = () => {
+          document.querySelectorAll("#jdDeptFilters .chip").forEach(x => x.classList.remove("active"));
+          c.classList.add("active");
+          currentDept = c.dataset.dept;
+          renderJDCards();
+        };
+      });
+
+      const sel = document.getElementById("kpiPositionSelect");
+      sel.innerHTML = ALL_JDS.map(j => `<option value="${j.id}">${j.id} - ${j.titleTh} (${j.dept})</option>`).join("");
+      sel.value = selectedPos;
+      sel.onchange = e => { selectedPos = e.target.value; loadKpiTable(); };
+      
+      document.getElementById("btnResetKpi").onclick = loadKpiTable;
+      document.getElementById("btnSaveToSupabase").onclick = saveEvaluationToSupabase;
+      document.getElementById("closeModalBtn").onclick = () => document.getElementById("jdModal").classList.remove("open");
+      document.getElementById("dbStatusBadge").onclick = promptSupabaseConfig;
+      
+      document.getElementById("posMasterBody").innerHTML = MASTER_POSITIONS.map(p => `
+        <tr>
+          <td class="center"><strong>${p.code}</strong></td>
+          <td><strong>${p.name}</strong></td>
+          <td class="center">${p.deptCode}</td>
+          <td>${p.division}</td>
+          <td><code>${p.sheet}</code></td>
+        </tr>
+      `).join("");
+
+      renderJDCards();
+      loadKpiTable();
+      fetchEvaluationHistory();
+    });
+  </script>
+</body>
+</html>
