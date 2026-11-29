@@ -118,33 +118,8 @@
           <i class="fa-solid fa-arrow-right"></i>
         </button>
 
-        <div class="relative flex py-2 items-center">
-          <div class="flex-grow border-t border-slate-200"></div>
-          <span class="flex-shrink mx-3 text-slate-400 text-xs uppercase tracking-wider">บัญชีสำหรับทดสอบด่วน</span>
-          <div class="flex-grow border-t border-slate-200"></div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2 text-xs">
-          <button type="button" onclick="quickFill('arnat8857@gmail.com')" class="p-2 border border-slate-200 rounded-lg hover:bg-slate-50 text-left transition-all">
-            <div class="font-medium text-slate-700">MD (ผู้บริหาร)</div>
-            <div class="text-slate-400 truncate">arnat8857@gmail.com</div>
-          </button>
-          <button type="button" onclick="quickFill('ekkachai.r@gmail.com')" class="p-2 border border-slate-200 rounded-lg hover:bg-slate-50 text-left transition-all">
-            <div class="font-medium text-slate-700">AMD (ผู้บริหาร)</div>
-            <div class="text-slate-400 truncate">ekkachai.r@gmail.com</div>
-          </button>
-          <button type="button" onclick="quickFill('atomcom12345@gmail.com')" class="p-2 border border-slate-200 rounded-lg hover:bg-slate-50 text-left transition-all">
-            <div class="font-medium text-slate-700">ผู้จัดการฝ่าย IT</div>
-            <div class="text-slate-400 truncate">atomcom12345@...</div>
-          </button>
-          <button type="button" onclick="quickFill('sophontds@gmail.com')" class="p-2 border border-slate-200 rounded-lg hover:bg-slate-50 text-left transition-all">
-            <div class="font-medium text-slate-700">ผจก.กระจายสินค้า</div>
-            <div class="text-slate-400 truncate">sophontds@gmail.com</div>
-          </button>
-        </div>
-        
         <div class="text-center mt-4">
-          <span class="text-xs text-slate-400">รองรับระบบล็อกอินแบบ Bypass สิทธิ์และเชื่อมต่อกับฐานข้อมูล Turso</span>
+          <span class="text-xs text-slate-400">กรุณาป้อนอีเมลและรหัสผ่านเพื่อเข้าสู่ระบบงาน</span>
         </div>
       </form>
     </div>
@@ -180,6 +155,11 @@
               <span class="text-sm font-semibold text-slate-200" id="userDisplayName">...</span>
               <span class="text-xs text-teal-400" id="userDisplayRole">...</span>
             </div>
+
+            <!-- Change Password Button -->
+            <button onclick="openChangePasswordModal()" class="text-slate-400 hover:text-teal-400 hover:bg-slate-900 p-2 rounded-lg transition-all" title="เปลี่ยนรหัสผ่าน">
+              <i class="fa-solid fa-key text-lg"></i>
+            </button>
 
             <!-- Sign Out Button -->
             <button onclick="signOut()" class="text-slate-400 hover:text-white hover:bg-slate-900 p-2 rounded-lg transition-all" title="ออกจากระบบ">
@@ -626,6 +606,44 @@ INSERT OR IGNORE INTO employees (email, name, role, position_id) VALUES
         <button onclick="closeSettingsModal()" class="px-3 py-1.5 border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs rounded-lg transition-all">ยกเลิก</button>
         <button onclick="saveModalSettings()" class="px-4 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs rounded-lg transition-all">บันทึกสิทธิ์</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Change Password Modal -->
+  <div id="changePasswordModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <h3 class="font-bold text-slate-900 flex items-center gap-1.5">
+          <i class="fa-solid fa-key text-teal-600"></i>
+          เปลี่ยนรหัสผ่านใหม่
+        </h3>
+        <button onclick="closeChangePasswordModal()" class="text-slate-400 hover:text-slate-600">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="changePasswordForm" class="space-y-3" onsubmit="submitChangePassword(event)">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">รหัสผ่านปัจจุบัน</label>
+          <input type="password" id="currentPasswordInput" required placeholder="••••••••" 
+            class="w-full p-2.5 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">รหัสผ่านใหม่</label>
+          <input type="password" id="newPasswordInput" required placeholder="••••••••" 
+            class="w-full p-2.5 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">ยืนยันรหัสผ่านใหม่</label>
+          <input type="password" id="confirmNewPasswordInput" required placeholder="••••••••" 
+            class="w-full p-2.5 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none">
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3">
+          <button type="button" onclick="closeChangePasswordModal()" class="px-4 py-2 border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs rounded-xl transition-all">ยกเลิก</button>
+          <button type="submit" id="submitChangePasswordBtn" class="px-5 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs rounded-xl transition-all font-medium">บันทึกรหัสผ่านใหม่</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -1162,6 +1180,7 @@ INSERT OR IGNORE INTO employees (email, name, role, position_id) VALUES
       const savedName = localStorage.getItem('current_user_name');
       const savedRole = localStorage.getItem('current_user_role');
       const savedPosId = localStorage.getItem('current_user_position_id');
+      const savedPassword = localStorage.getItem('current_user_password') || 'ttmg2026';
 
       // Auto-fill setup settings from localStorage if exist
       const savedTursoUrl = localStorage.getItem('turso_url');
@@ -1176,7 +1195,7 @@ INSERT OR IGNORE INTO employees (email, name, role, position_id) VALUES
       }
 
       if (savedUser && savedName) {
-        currentUser = { email: savedUser, name: savedName, role: savedRole, position_id: savedPosId };
+        currentUser = { email: savedUser, name: savedName, role: savedRole, position_id: savedPosId, password: savedPassword };
         setupUserInterface();
       } else {
         // Show auth screen, hide main app
@@ -1274,6 +1293,7 @@ INSERT OR IGNORE INTO employees (email, name, role, position_id) VALUES
           localStorage.setItem('current_user_name', user.name);
           localStorage.setItem('current_user_role', user.role);
           localStorage.setItem('current_user_position_id', user.position_id || '2.2');
+          localStorage.setItem('current_user_password', user.password || 'ttmg2026');
           
           setupUserInterface();
         } else {
@@ -1351,6 +1371,14 @@ INSERT OR IGNORE INTO employees (email, name, role, position_id) VALUES
       }
 
       let baseUrl = url.trim();
+      // Auto-convert libsql:// protocol to https:// for browser fetch compatibility
+      if (baseUrl.startsWith('libsql://')) {
+        baseUrl = baseUrl.replace('libsql://', 'https://');
+      }
+      if (!baseUrl.startsWith('http://') && !baseUrl.startsWith('https://')) {
+        baseUrl = 'https://' + baseUrl;
+      }
+
       if (baseUrl.endsWith('/')) {
         baseUrl = baseUrl.slice(0, -1);
       }
@@ -2195,6 +2223,68 @@ INSERT OR IGNORE INTO employees (email, name, role, position_id) VALUES
           btnText.textContent = "คัดลอกสคริปต์";
         }, 2000);
       });
+    }
+
+    // -------------------------------------------------------------
+    // Change Password Modal handlers
+    // -------------------------------------------------------------
+    function openChangePasswordModal() {
+      document.getElementById('currentPasswordInput').value = '';
+      document.getElementById('newPasswordInput').value = '';
+      document.getElementById('confirmNewPasswordInput').value = '';
+      document.getElementById('changePasswordModal').style.display = 'flex';
+    }
+
+    function closeChangePasswordModal() {
+      document.getElementById('changePasswordModal').style.display = 'none';
+    }
+
+    async function submitChangePassword(e) {
+      e.preventDefault();
+      const currentPwd = document.getElementById('currentPasswordInput').value.trim();
+      const newPwd = document.getElementById('newPasswordInput').value.trim();
+      const confirmPwd = document.getElementById('confirmNewPasswordInput').value.trim();
+      
+      const savedPwd = currentUser ? currentUser.password : 'ttmg2026';
+      
+      if (currentPwd !== savedPwd) {
+        showToast("รหัสผ่านปัจจุบันไม่ถูกต้อง", "error");
+        return;
+      }
+      if (newPwd.length < 4) {
+        showToast("รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 4 ตัวอักษร", "error");
+        return;
+      }
+      if (newPwd !== confirmPwd) {
+        showToast("รหัสผ่านใหม่และยืนยันรหัสผ่านใหม่ไม่ตรงกัน", "error");
+        return;
+      }
+
+      const submitBtn = document.getElementById('submitChangePasswordBtn');
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = `<i class="fa-solid fa-spinner animate-spin"></i> <span>กำลังบันทึกรหัสผ่าน...</span>`;
+
+      try {
+        if (dbConnected) {
+          // Attempt to update password in Turso SQLite Database
+          await queryTurso("UPDATE employees SET password = ? WHERE email = ?", [newPwd, currentUser.email]);
+          showToast("เปลี่ยนรหัสผ่านบน Turso Database สำเร็จแล้ว", "success");
+        } else {
+          showToast("เปลี่ยนรหัสผ่านในสิทธิ์ Whitelist สำเร็จ (Offline Mode)", "info");
+        }
+
+        // Update state and localStorage
+        currentUser.password = newPwd;
+        localStorage.setItem('current_user_password', newPwd);
+        
+        closeChangePasswordModal();
+      } catch (err) {
+        console.error("Failed to change password in DB:", err);
+        showToast("เกิดข้อผิดพลาดในการเปลี่ยนรหัสผ่าน: " + err.message, "error");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = `บันทึกรหัสผ่านใหม่`;
+      }
     }
 
     // -------------------------------------------------------------
